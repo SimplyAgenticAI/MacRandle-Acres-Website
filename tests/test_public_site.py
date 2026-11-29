@@ -376,15 +376,23 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('href="#sp-free-starter"', packs)
         self.assertIn(">Get the free starter pack</a>", packs)
         self.assertIn("No download file yet.", packs)
+        self.assertIn("One agent, $29", packs)
+        self.assertIn(
+            "Choose one of the ten listed. "
+            "You run it in your own AI account. This is not the $149 setup call.",
+            packs,
+        )
         self.assertIn("Any two, $49", packs)
         self.assertIn(
             "Choose any two of the ten listed. "
             "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
-        self.assertLess(packs.index("Ready-to-Run AI Agents"), packs.index("Any two, $49"))
+        self.assertLess(packs.index("One agent, $29"), packs.index("Any two, $49"))
+        self.assertLess(packs.index("Any two, $49"), packs.index("Ready-to-Run AI Agents, $99"))
+        self.assertIn("Ready-to-Run AI Agents, $99", packs)
         self.assertIn("All ten. You run them in your own AI account.", packs)
-        self.assertNotIn("This is not the $149 setup call.", packs.split("Ready-to-Run AI Agents", 1)[1].split("Any two, $49", 1)[0])
+        self.assertNotIn("This is not the $149 setup call.", packs.split("Ready-to-Run AI Agents, $99", 1)[1])
         self.assertIn("Skool Manager", packs)
         self.assertIn("YouTube Manager", packs)
         self.assertIn("Graphics Manager (GPT Manager)", packs)
@@ -392,8 +400,13 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("Individual agents, $49 each", packs)
         self.assertNotIn("additional agent packs", packs)
         self.assertNotIn("Full bundle, $99", packs)
+        self.assertIn('href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one</a>', packs)
         self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any two</a>', packs)
         self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>', packs)
+        self.assertEqual(html.count('data-live-check="agent-one-29-2026-11-29"'), 1)
+        self.assertEqual(html.count("https://buy.stripe.com/cNi5kEb5936G0A41DH6g804"), 1)
+        self.assertEqual(html.count("https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"), 1)
+        self.assertEqual(html.count("https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"), 1)
         self.assertEqual(html.count('data-live-check="ready-to-run-ai-agents-names"'), 1)
         self.assertEqual(packs.count("Checkout is not linked yet."), 0)
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)

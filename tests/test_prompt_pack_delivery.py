@@ -18,10 +18,12 @@ import prompt_pack_fulfillment as delivery
 
 # Not a real Stripe key. It only has to look like a live key to the format check.
 SECRET = "sk_live_unittestnotarealkey"
+PRICE_29 = "price_env_29"
 PRICE_49 = "price_env_49"
 PRICE_99 = "price_env_99"
 SESSION = "cs_live_unittestsession1"
-# Documented live Price id. It must not unlock a file unless the env var matches it.
+# Documented live Price ids. They must not unlock a file unless the env var matches.
+DOCUMENTED_29 = "price_1UhHYTKAWBo2NxJs4a9Ot12U"
 DOCUMENTED_49 = "price_1UhCaWKAWBo2NxJswMYfPMut"
 DRAFT_LINE = b"Draft for review. Not part of a live product yet."
 
@@ -40,12 +42,14 @@ EXPECTED_H1 = {
 
 
 def _session(payment_status="paid", price=PRICE_49, first="gmail", second="linkedin",
-             livemode=True, extra_prices=()):
+             livemode=True, extra_prices=(), agent=None):
     fields = []
     if first is not None:
         fields.append({"key": "firstpack", "type": "dropdown", "dropdown": {"value": first}})
     if second is not None:
         fields.append({"key": "secondpack", "type": "dropdown", "dropdown": {"value": second}})
+    if agent is not None:
+        fields.append({"key": "agent", "type": "dropdown", "dropdown": {"value": agent}})
     data = [{"price": {"id": price, "object": "price"}, "quantity": 1}]
     for extra in extra_prices:
         data.append({"price": {"id": extra, "object": "price"}, "quantity": 1})
@@ -66,12 +70,14 @@ class PromptPackDeliveryTests(unittest.TestCase):
         self._saved_http = delivery._http_get
         self._env = {
             "STRIPE_SECRET_KEY": os.environ.get("STRIPE_SECRET_KEY"),
+            "STRIPE_PRICE_ID_29": os.environ.get("STRIPE_PRICE_ID_29"),
             "STRIPE_PRICE_ID_49": os.environ.get("STRIPE_PRICE_ID_49"),
             "STRIPE_PRICE_ID_99": os.environ.get("STRIPE_PRICE_ID_99"),
         }
         os.environ["STRIPE_SECRET_KEY"] = SECRET
         os.environ["STRIPE_PRICE_ID_49"] = PRICE_49
         os.environ["STRIPE_PRICE_ID_99"] = PRICE_99
+        os.environ.pop("STRIPE_PRICE_ID_29", None)
         self.session = _session()
         self.fetched = []
 
@@ -138,12 +144,21 @@ class PromptPackDeliveryTests(unittest.TestCase):
             self.assertRegex(value, r"^[A-Za-z0-9]+$")
             self.assertEqual(drafts.title_of(name), EXPECTED_H1[name])
             self.assertLessEqual(len(EXPECTED_H1[name]), 100)
+        self.assertRegex(delivery.ONE_PACK_KEY, r"^[A-Za-z0-9]+$")
         self.assertRegex(delivery.FIRST_PACK_KEY, r"^[A-Za-z0-9]+$")
         self.assertRegex(delivery.SECOND_PACK_KEY, r"^[A-Za-z0-9]+$")
+        self.assertEqual(delivery.ONE_PACK_KEY, "agent")
+        self.assertEqual(delivery.ONE_PACK_LABEL, "Which agent")
+        self.assertEqual(delivery.FIRST_PACK_KEY, "firstpack")
         self.assertEqual(delivery.FIRST_PACK_LABEL, "First agent")
+        self.assertEqual(delivery.SECOND_PACK_KEY, "secondpack")
         self.assertEqual(delivery.SECOND_PACK_LABEL, "Second agent")
+        self.assertLessEqual(len(delivery.ONE_PACK_LABEL), 50)
         self.assertLessEqual(len(delivery.FIRST_PACK_LABEL), 50)
         self.assertLessEqual(len(delivery.SECOND_PACK_LABEL), 50)
+        self.assertIn("STRIPE_PRICE_ID_29", delivery.__doc__)
+        self.assertIn(DOCUMENTED_29, delivery.__doc__)
+        self.assertIn("not a second way in", delivery.__doc__)
 
     def test_paid_bytes_drop_only_the_draft_line(self):
         for name in drafts.FILES:
@@ -268,13 +283,120 @@ class PromptPackDeliveryTests(unittest.TestCase):
         self._assert_no_file(res, delivery.MSG_NOT_CONFIRMED)
 
     def test_unknown_and_setup_call_prices_serve_nothing(self):
-        for price in ("price_149_setup_call", "price_unknown", DOCUMENTED_49):
-            self.session = _session(price=price, first="gmail", second="linkedin")
+        for price in ("price_149_setup_call", "price_unknown", DOCUMENTED_49, DOCUMENTED_29):
+            self.session = _session(price=price, first="gmail", second="linkedin", agent="gmail")
             res = self._get()
             self._assert_no_file(res, delivery.MSG_NOT_A_PACK)
         self.session = _session(price=PRICE_49, extra_prices=("price_149_setup_call",))
         res = self._get()
         self._assert_no_file(res, delivery.MSG_NOT_A_PACK)
+
+    def test_paid_29_serves_only_the_chosen_file(self):
+        os.environ["STRIPE_PRICE_ID_29"] = PRICE_29
+        for value, name in delivery.PACK_VALUE_TO_FILE:
+            self.session = _session(price=PRICE_29, first=None, second=None, agent=value)
+            res = self._get()
+            members = self._members(res, delivery.ZIP_ONE)
+            self.assertEqual(set(members), {name})
+            self.assertEqual(members[name], drafts.paid_file_bytes(name), name)
+            self.assertNotIn(DRAFT_LINE, members[name], name)
+        self.session = _session(price=PRICE_29, first=None, second=None, agent=" gmail ")
+        res = self._get()
+        members = self._members(res, delivery.ZIP_ONE)
+        self.assertEqual(set(members), {"gmail-manager-pack.md"})
+
+    def test_paid_29_uses_the_agent_field_not_the_49_dropdowns(self):
+        os.environ["STRIPE_PRICE_ID_29"] = PRICE_29
+        self.session = _session(price=PRICE_29, first="gmail", second="linkedin", agent="meta")
+        res = self._get()
+        members = self._members(res, delivery.ZIP_ONE)
+        self.assertEqual(set(members), {"meta-manager-pack.md"})
+        self.assertEqual(members["meta-manager-pack.md"], drafts.paid_file_bytes("meta-manager-pack.md"))
+        self.assertNotIn(DRAFT_LINE, members["meta-manager-pack.md"])
+        self.assertIn(DRAFT_LINE, drafts.file_bytes("meta-manager-pack.md"))
+
+    def test_paid_29_missing_or_bad_choice_serves_nothing(self):
+        os.environ["STRIPE_PRICE_ID_29"] = PRICE_29
+        cases = (
+            _session(price=PRICE_29, first=None, second=None),
+            _session(price=PRICE_29, first="gmail", second="linkedin"),
+            _session(price=PRICE_29, first=None, second=None, agent=""),
+            _session(price=PRICE_29, first=None, second=None, agent="all"),
+            _session(price=PRICE_29, first=None, second=None, agent="Gmail"),
+            _session(price=PRICE_29, first=None, second=None, agent="gmail-manager-pack.md"),
+        )
+        for session in cases:
+            self.session = session
+            res = self._get()
+            self._assert_no_file(res, delivery.MSG_NEED_ONE)
+        self.session = _session(price=PRICE_29, first=None, second=None, agent="gmail")
+        self.session["custom_fields"].append(
+            {"key": "agent", "type": "dropdown", "dropdown": {"value": "meta"}}
+        )
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NEED_ONE)
+        self.session = _session(price=PRICE_29, first=None, second=None, agent="gmail")
+        self.session["custom_fields"] = [{"key": "agent", "type": "text", "text": {"value": "gmail"}}]
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NEED_ONE)
+
+    def test_49_and_99_keep_working_when_29_is_set(self):
+        os.environ["STRIPE_PRICE_ID_29"] = PRICE_29
+        self.session = _session(price=PRICE_49, first="gmail", second="linkedin", agent="tiktok")
+        res = self._get()
+        members = self._members(res, delivery.ZIP_TWO)
+        self.assertEqual(set(members), {"gmail-manager-pack.md", "linkedin-manager-pack.md"})
+        self.session = _session(price=PRICE_99, first="gmail", second="gmail", agent="tiktok")
+        res = self._get()
+        members = self._members(res, delivery.ZIP_ALL)
+        self.assertEqual(set(members), set(drafts.FILES))
+        self.session = _session(price=PRICE_49, first=None, second=None, agent="gmail")
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NEED_TWO)
+        self.session = _session(price="price_149_setup_call", first=None, second=None, agent="gmail")
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NOT_A_PACK)
+        self.session = _session(
+            price=PRICE_29, extra_prices=(PRICE_49,), first=None, second=None, agent="gmail"
+        )
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NOT_A_PACK)
+
+    def test_unset_29_leaves_49_and_99_and_blocks_a_29_session(self):
+        self.assertIsNone(os.environ.get("STRIPE_PRICE_ID_29"))
+        self.session = _session(price=DOCUMENTED_29, first=None, second=None, agent="gmail")
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NOT_A_PACK)
+        self.session = _session(price=PRICE_29, first=None, second=None, agent="gmail")
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NOT_A_PACK)
+        self.session = _session(first="skool", second="gpt")
+        res = self._get()
+        members = self._members(res, delivery.ZIP_TWO)
+        self.assertEqual(set(members), {"skool-manager-pack.md", "gpt-manager-pack.md"})
+        self.session = _session(price=PRICE_99, first=None, second=None)
+        res = self._get()
+        members = self._members(res, delivery.ZIP_ALL)
+        self.assertEqual(set(members), set(drafts.FILES))
+
+    def test_env_29_price_is_what_matches(self):
+        os.environ["STRIPE_PRICE_ID_29"] = "price_from_env_not_the_comment"
+        self.session = _session(
+            price="price_from_env_not_the_comment", first=None, second=None, agent="youtube"
+        )
+        res = self._get()
+        members = self._members(res, delivery.ZIP_ONE)
+        self.assertEqual(set(members), {"youtube-manager-pack.md"})
+        self.assertNotIn(DRAFT_LINE, members["youtube-manager-pack.md"])
+        self.session = _session(price=DOCUMENTED_29, first=None, second=None, agent="youtube")
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NOT_A_PACK)
+
+    def test_29_colliding_with_another_price_serves_nothing(self):
+        os.environ["STRIPE_PRICE_ID_29"] = PRICE_49
+        self._forbid_fetch()
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NOT_CONFIGURED)
 
     def test_env_price_is_what_matches(self):
         os.environ["STRIPE_PRICE_ID_49"] = "price_from_env_not_the_comment"
@@ -339,8 +461,12 @@ class PromptPackDeliveryTests(unittest.TestCase):
         packs = html.split('id="sp-prompt-packs"', 1)[1].split('id="sp-cta"', 1)[0]
         self.assertIn('id="sp-cta"', html)
         self.assertEqual(packs.count("Checkout is not linked yet."), 0)
+        pay_29 = "https://buy.stripe.com/cNi5kEb5936G0A41DH6g804"
+        self.assertIn('href="%s"' % pay_29, packs)
         self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"', packs)
         self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"', packs)
+        self.assertEqual(html.count(pay_29), 1)
+        self.assertEqual(html.count('data-live-check="agent-one-29-2026-11-29"'), 1)
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
         self.assertNotIn("disabled", packs)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
@@ -358,9 +484,11 @@ class PromptPackDeliveryTests(unittest.TestCase):
         self.assertEqual(nav.count(pay_149), 0)
         self.assertIn('href="#sp-packs-bundle-title">Ready-to-Run AI Agents</a>', nav)
         self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", nav)
+        self.assertNotIn(pay_29, nav)
         self.assertEqual(cta.count(pay_149), 1)
         self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", cta)
         self.assertNotIn("fZu28s1uz0Yy3Mgaad6g803", cta)
+        self.assertNotIn(pay_29, cta)
         thanks = self.client.get("/thank-you").get_data(as_text=True)
         self.assertIn("Payment received", thanks)
         self.assertNotIn("prompt-packs/download", thanks)

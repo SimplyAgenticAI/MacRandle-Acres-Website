@@ -60,6 +60,7 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertIn("Checkout is not offered here.", html)
         self.assertIn(drafts.NOTE, html)
         self.assertEqual(html.count("<li>"), 10)
+        self.assertNotIn("$29", html)
         self.assertNotIn("$49", html)
         self.assertNotIn("$99", html)
         self.assertNotIn("buy.stripe.com", html)
@@ -118,16 +119,26 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertNotIn("/prompt-pack-drafts/", packs)
         self.assertEqual(packs.count("Checkout is not linked yet."), 0)
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
+        self.assertIn('href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one</a>', packs)
         self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>', packs)
         self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any two</a>', packs)
-        self.assertLess(packs.index(">Ready-to-Run AI Agents</a>"), packs.index(">Get any two</a>"))
+        self.assertLess(packs.index(">Get one</a>"), packs.index(">Get any two</a>"))
+        self.assertLess(packs.index(">Get any two</a>"), packs.index(">Ready-to-Run AI Agents</a>"))
+        self.assertEqual(html.count('data-live-check="agent-one-29-2026-11-29"'), 1)
         self.assertIn("On this page. No download file yet.", packs)
         self.assertIn(">Get the free starter pack</a>", packs)
+        self.assertIn("One agent, $29", packs)
+        self.assertIn(
+            "Choose one of the ten listed. "
+            "You run it in your own AI account. This is not the $149 setup call.",
+            packs,
+        )
         self.assertIn(
             "Choose any two of the ten listed. "
             "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
+        self.assertIn("Ready-to-Run AI Agents, $99", packs)
         ninety_nine = packs.split('id="sp-packs-bundle-title"', 1)[1].split('id="sp-packs-each-title"', 1)[0]
         self.assertIn("All ten. You run them in your own AI account.", ninety_nine)
         self.assertNotIn("This is not the $149 setup call.", ninety_nine)
@@ -156,9 +167,10 @@ class PromptPackDraftTests(unittest.TestCase):
 
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
         self.assertEqual(hrefs, [
+            "https://buy.stripe.com/cNi5kEb5936G0A41DH6g804",
+            "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803",
             "https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802",
             PAY_149,
-            "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803",
             PAY_149,
         ])
         self.assertEqual(html.count('href="%s"' % PAY_149), 2)
