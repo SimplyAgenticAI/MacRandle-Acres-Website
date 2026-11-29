@@ -977,20 +977,21 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn("What I help with", cta)
         self.assertNotIn("ticket queue", home)
         offer = home.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
-        self.assertIn('data-edit="pay_sub_v8"', offer)
+        self.assertNotIn('data-edit="pay_sub_v8"', offer)
         long_note = (
             "Your agent runs on your own Grok Bot subscription (usually about $30 a month), "
             "separate from this one-time setup fee. Already have one? Great. Not sure what you need? "
             "We'll sort it out on the call."
         )
         short = "Plus your own Grok Bot subscription, usually about $30 a month."
-        self.assertEqual(offer.count(long_note), 1)
-        self.assertEqual(home.count(long_note), 1)
+        self.assertEqual(offer.count(long_note), 0)
+        self.assertEqual(home.count(long_note), 0)
         self.assertEqual(home.count(short), 0)
         for key in ("re_pay_note_v9", "jeff_pay_note_v9", "final_pay_note_v9"):
             self.assertNotIn('data-edit="%s"' % key, home)
-        # The $149 checkout button lives only in the AI agent offer section.
-        self.assertEqual(home.count('href="https://buy.stripe.com'), 1)
+        # The homepage offer spot is the packs link. The $149 checkout button is not on this page.
+        self.assertEqual(home.count('href="https://buy.stripe.com'), 0)
+        self.assertIn('href="/starter-prompts"', offer)
         for sec in ('id="real-estate"', 'id="jeff"'):
             block = home.split(sec, 1)[1].split("</section>", 1)[0]
             self.assertNotIn("buy.stripe.com", block)
@@ -1082,6 +1083,24 @@ class RealResultsTests(unittest.TestCase):
             self.assertNotIn(gone, sec)
         for banned in ("97.27", "Cresskill", "New Jersey", "NJ", "\u2014"):
             self.assertNotIn(banned, sec)
+        visible = re.sub(r"<!--.*?-->", "", html, flags=re.S)
+        self.assertNotIn('id="real-results"', visible)
+        self.assertNotIn("Verified, never estimated", visible)
+        self.assertIn("Jeff can restore this Real results section later.", html)
+        home = site.app.test_client().get("/").get_data(as_text=True)
+        shown = re.sub(r"<!--.*?-->", "", home, flags=re.S)
+        self.assertNotIn('id="real-results"', shown)
+        self.assertNotIn(">Top 3<", shown)
+        spot = shown.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
+        self.assertEqual(home.count('data-live-check="home-packs-link-no-results"'), 1)
+        self.assertIn('data-live-check="home-packs-link-no-results"', spot)
+        self.assertIn('href="/starter-prompts">See the prompt packs</a>', spot)
+        self.assertIn("Ready-made prompt packs you run in your own AI account.", spot)
+        self.assertNotIn("Your first AI agent, set up with you on a call.", spot)
+        self.assertNotIn("$149", spot)
+        self.assertNotIn("buy.stripe.com", spot)
+        self.assertNotIn("\u2014", spot)
+        self.assertNotIn("\u2013", spot)
 
     def test_home_followups_removed_blocks(self):
         html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "index.html"), encoding="utf-8").read()
