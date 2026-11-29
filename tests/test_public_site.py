@@ -395,19 +395,14 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("Individual agents, $49 each", packs)
         self.assertNotIn("additional agent packs", packs)
         self.assertNotIn("Full bundle, $99", packs)
-        self.assertIn(">Get two packs, $49</button>", packs)
-        self.assertIn(">All 10 packs, $99</button>", packs)
-        self.assertEqual(packs.count("Checkout is not linked yet."), 2)
-        self.assertNotIn('href="https://buy.stripe.com', packs.split(">All 10 packs, $99</button>", 1)[0])
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get two packs, $49</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">All 10 packs, $99</a>', packs)
+        self.assertEqual(packs.count("Checkout is not linked yet."), 0)
+        self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
+        self.assertNotIn("disabled", packs.split("pack-actions", 1)[1].split("pack-quiet", 1)[0])
         self.assertNotIn("free download", packs.lower())
-        self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get two packs, \$49</button>", packs)),
-            1,
-        )
-        self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>All 10 packs, \$99</button>", packs)),
-            1,
-        )
+        self.assertEqual(packs.count('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"'), 1)
+        self.assertEqual(html.count('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"'), 2)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
         self.assertNotIn("\u2014", html)
         self.assertNotIn("\u2013", html)
