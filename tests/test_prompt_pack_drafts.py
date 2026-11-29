@@ -139,13 +139,22 @@ class PromptPackDraftTests(unittest.TestCase):
             packs,
         )
         self.assertIn("Ready-to-Run AI Agents, $99", packs)
+        self.assertLess(packs.index("Starter pack, free"), packs.index("One agent, $29"))
+        self.assertLess(packs.index("One agent, $29"), packs.index("Any two, $49"))
+        self.assertLess(packs.index("Any two, $49"), packs.index('id="sp-packs-bundle-title"'))
+        self.assertNotIn('<ul class="pack-list">', packs.split('id="sp-packs-bundle-title"', 1)[0])
         ninety_nine = packs.split('id="sp-packs-bundle-title"', 1)[1].split('id="sp-packs-each-title"', 1)[0]
+        self.assertIn('<ul class="pack-list">', ninety_nine)
+        self.assertLess(
+            ninety_nine.index('<ul class="pack-list">'),
+            ninety_nine.index('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"'),
+        )
         self.assertIn("All ten. You run them in your own AI account.", ninety_nine)
         self.assertNotIn("This is not the $149 setup call.", ninety_nine)
         self.assertIn("Pay $149 and get started", ninety_nine)
         self.assertIn(PAY_149, ninety_nine)
         self.assertNotIn(PAY_149, packs.split(">Ready-to-Run AI Agents</a>", 1)[0])
-        listed = re.findall(r"<li>(.*?)</li>", packs)
+        listed = re.findall(r"<li>(.*?)</li>", ninety_nine)
         self.assertEqual(listed, [
             "Gmail Manager",
             "LinkedIn Manager",
