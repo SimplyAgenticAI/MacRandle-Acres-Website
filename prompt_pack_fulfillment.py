@@ -18,22 +18,23 @@ values must be alphanumeric, so the value is the token below and the label
 shown to the buyer is that file's H1.
 
   key firstpack
-  label First pack
+  label First agent
   key secondpack
-  label Second pack
+  label Second agent
 
-Allowed values, exactly, for both dropdowns. Label is the H1.
+Allowed values, exactly, for both dropdowns. The label is the short name.
+The value stays the token. Do not change the keys.
 
-  value gmail           label Gmail Manager Prompt Pack
-  value linkedin        label LinkedIn Manager Prompt Pack
-  value tiktok          label TikTok Manager Prompt Pack
-  value meta            label Meta Manager Prompt Pack
-  value youtube         label YouTube Manager Prompt Pack
-  value skool           label Skool Manager Prompt Pack
-  value gpt             label Graphics Manager Prompt Pack (GPT Manager)
-  value stripe          label Stripe Manager Prompt Pack
-  value gohighlevel     label GoHighLevel Manager Prompt Pack
-  value googlebusiness  label Google Business Manager Prompt Pack
+  value gmail           label Gmail Manager
+  value linkedin        label LinkedIn Manager
+  value tiktok          label TikTok Manager
+  value meta            label Meta Manager
+  value youtube         label YouTube Manager
+  value skool           label Skool Manager
+  value gpt             label Graphics Manager (GPT Manager)
+  value stripe          label Stripe Manager
+  value gohighlevel     label GoHighLevel Manager
+  value googlebusiness  label Google Business Manager
 """
 import json
 import os
@@ -49,9 +50,9 @@ import prompt_pack_drafts as drafts
 SESSION_PARAM = "session_id"
 
 FIRST_PACK_KEY = "firstpack"
-FIRST_PACK_LABEL = "First pack"
+FIRST_PACK_LABEL = "First agent"
 SECOND_PACK_KEY = "secondpack"
-SECOND_PACK_LABEL = "Second pack"
+SECOND_PACK_LABEL = "Second agent"
 
 # Stripe dropdown values are alphanumeric. The label the buyer sees is the H1.
 # Order matches prompt_pack_draft_files catalog order.
@@ -68,15 +69,15 @@ PACK_VALUE_TO_FILE = (
     ("googlebusiness", "google-business-manager-pack.md"),
 )
 
-ZIP_TWO = "macrandle-acres-two-prompt-packs.zip"
-ZIP_ALL = "macrandle-acres-prompt-packs.zip"
+ZIP_TWO = "macrandle-acres-any-two.zip"
+ZIP_ALL = "macrandle-acres-ready-to-run-ai-agents.zip"
 
 MSG_NOT_CONFIGURED = "Delivery is not configured."
 MSG_NEED_SESSION = "Open this page from the link you get after you pay."
 MSG_NOT_CONFIRMED = "We could not confirm this checkout."
 MSG_NOT_PAID = "This checkout is not paid, so no pack file is available."
-MSG_NOT_A_PACK = "This payment is not a prompt pack purchase, so no pack file is available."
-MSG_NEED_TWO = "We will confirm which two packs you chose. No file is attached on this page."
+MSG_NOT_A_PACK = "This payment is not a Ready-to-Run AI Agents purchase, so no file is available."
+MSG_NEED_TWO = "We will confirm which two you chose. No file is attached on this page."
 
 _LIVE_SECRET = re.compile(r"^(sk|rk)_live_[A-Za-z0-9]+$")
 _LIVE_SESSION = re.compile(r"^cs_live_[A-Za-z0-9]+$")
@@ -256,9 +257,9 @@ def error_page(message):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prompt pack delivery | Lucid Marketing, by MacRandle Acres</title>
+<title>Ready-to-Run AI Agents | Lucid Marketing, by MacRandle Acres</title>
 <meta name="robots" content="noindex">
-<meta name="description" content="Prompt pack delivery after checkout.">
+<meta name="description" content="Ready-to-Run AI Agents after checkout.">
 <link rel="icon" href="/favicon.ico">
 <style>
 body{font-family:Inter,system-ui,sans-serif;background:#F8F7F3;color:#2D2D2D;margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:28px}
@@ -270,7 +271,7 @@ a{color:#a97f2a;font-weight:700}
 </head>
 <body>
 <main data-live-check="sp-pack-paid-download">
-<h1>Prompt pack delivery</h1>
+<h1>Ready-to-Run AI Agents</h1>
 <p>%s</p>
 <p><a href="/">Back to MacRandle Acres</a></p>
 </main>

@@ -247,11 +247,11 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertIn("Clear marketing. You always know what I did and why.", home)
         section = home.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
         self.assertLess(home.index('id="ai-employee"'), home.index('id="websites"'))
-        self.assertIn("Prompt packs", section)
+        self.assertIn("Ready-to-Run AI Agents", section)
         self.assertIn('href="/starter-prompts"', section)
-        self.assertIn("See the prompt packs", section)
+        self.assertIn("See the AI agents", section)
         self.assertIn(
-            "If you want to run some of this yourself, these are ready-made prompt packs you run in your own AI account. Grok bots are the recommended place to run them.",
+            "If you want to run some of this yourself, these are ready-made agents you run in your own AI account. Grok bots are the recommended place to run them.",
             section,
         )
         self.assertEqual(home.count('data-live-check="home-grok-packs-order-sp-layout"'), 1)
@@ -444,7 +444,7 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertLess(home.index('id="ai-employee"'), home.index('id="promise"'))
         self.assertLess(home.index('id="ai-employee"'), home.index('id="websites"'))
         self.assertLess(home.index('id="websites"'), home.index('id="offer-faq"'))
-        self.assertIn('href="/starter-prompts">See the prompt packs</a>', offer)
+        self.assertIn('href="/starter-prompts">See the AI agents</a>', offer)
         self.assertNotIn("buy.stripe.com", offer)
         privacy = self.client.get("/privacy").get_data(as_text=True)
         self.assertNotIn("Growth Audit form", privacy)
