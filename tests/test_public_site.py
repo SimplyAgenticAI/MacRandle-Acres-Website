@@ -704,14 +704,6 @@ class PublicSiteTests(unittest.TestCase):
         for phrase in (
             "I help you get seen, get conversations going, and turn them into customers on Facebook, Instagram and beyond.",
             "You tell me what's on your plate and I take it off.",
-            'data-edit="card1_h3">Instant replies',
-            'data-edit="card2_h3">Follow-up texts',
-            'data-edit="card3_h3">Ad check-ups',
-            'data-edit="card5_h3">Easy booking',
-            "If you use Go High Level, I can set up instant replies so new leads hear back fast.",
-            "I set up follow-up texts and emails in Go High Level so fewer leads slip through.",
-            "If you run ads, I review them regularly and shift budget toward what gets clicks, messages and calls.",
-            "I help you set up booking links and reminders so people can book you easily.",
             "Monthly plans. Pick how much you want me to take on.",
             "Done for you, done with you, or I teach you how.",
             "Black Friday sale price, through Dec 1",
@@ -738,6 +730,13 @@ class PublicSiteTests(unittest.TestCase):
             self.assertIn(phrase, home, phrase)
         self.assertNotIn('id="voice"', home)
         self.assertNotIn('id="lucid"', home)
+        self.assertNotIn('id="outcomes"', home)
+        self.assertNotIn('href="#outcomes"', home)
+        self.assertNotIn(">What you get<", home)
+        self.assertNotIn("See how it works", home)
+        self.assertNotIn('class="values"', home)
+        self.assertNotIn("The plan follows your business, not a single industry.", home)
+        self.assertIn('data-edit="foot_vals">Growth · Foundation · Freedom · Trust', home)
         self.assertNotIn("Profiles that pop", home)
         self.assertNotIn("You want reliability without the overhead.", home)
         self.assertNotIn("Clear marketing. You always know what I did and why.", home)
@@ -802,14 +801,14 @@ class PublicSiteTests(unittest.TestCase):
     def test_sample_homepage_sections(self):
         home = self.client.get("/").get_data(as_text=True)
         self.assertLess(home.index('id="help"'), home.index('id="how-i-work"'))
-        self.assertLess(home.index('id="how-i-work"'), home.index('id="outcomes"'))
-        self.assertLess(home.index('id="outcomes"'), home.index('id="pricing"'))
+        self.assertLess(home.index('id="how-i-work"'), home.index('id="pricing"'))
         self.assertLess(home.index('id="jeff"'), home.index('id="websites"'))
+        self.assertNotIn('id="outcomes"', home)
         for gone in ('id="voice"', 'id="lucid"', 'id="facebook"', 'id="ai-employee"', 'id="promise"', 'id="real-estate"'):
             self.assertNotIn(gone, home, gone)
 
         help_html = home.split('id="help"', 1)[1].split('id="how-i-work"', 1)[0]
-        how_html = home.split('id="how-i-work"', 1)[1].split('id="outcomes"', 1)[0]
+        how_html = home.split('id="how-i-work"', 1)[1].split('id="pricing"', 1)[0]
 
         help_titles = re.findall(r"<h3[^>]*>(.*?)</h3>", help_html)
         self.assertEqual(help_titles, [
@@ -1136,7 +1135,8 @@ class HomeFourEditsTests(unittest.TestCase):
         self.assertNotIn('href="#scorecard"', self.html)
         self.assertNotIn(">Growth Scorecard<", self.html)
         self.assertNotIn("Get your first Scorecard", self.html)
-        self.assertIn('href="#how-i-work"', self.html)
+        self.assertNotIn('href="#how-i-work"', self.html)
+        self.assertNotIn("See how it works", self.html)
         self.assertIn('id="how-i-work"', self.html)
         self.assertIn("Free Growth Audit", self.html)
 
