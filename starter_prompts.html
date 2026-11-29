@@ -110,6 +110,9 @@ section.builder{padding:36px 0 28px}
 .packs{padding:8px 0 4px}
 .packs .sec-head{margin:28px 0 16px}
 .packs .wrap > .sec-head:first-child{margin-top:0}
+.packs .review-link{margin:0 0 4px;font-size:14px;line-height:1.5;color:var(--ink2)}
+.packs .review-link a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.packs .wrap > .review-link + .sec-head{margin-top:16px}
 .packs .intro{color:var(--ink2);font-size:17px;margin:0 0 16px}
 .packs .pack-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
 .packs .pack-soon{margin:0;color:var(--ink3);font-size:13.5px;font-weight:600}
@@ -446,6 +449,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
 
 <section class="packs" id="sp-prompt-packs" data-live-check="sp-prompt-packs-draft">
  <div class="wrap">
+  <p class="review-link"><a href="/prompt-pack-drafts">Review the prompt pack drafts</a>. These are drafts for review, not a purchase.</p>
   <div class="sec-head"><h2 id="sp-packs-free-title">Starter pack, free</h2></div>
   <article class="prompt" id="sp-free-starter">
    <p class="prompt-body">One agent to start with. A weekday Gmail summary that drafts replies and never sends them.</p>

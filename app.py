@@ -25,6 +25,7 @@ from flask import (Flask, abort, request, session, redirect, jsonify,
                    send_from_directory, Response)
 
 import seasonal
+import prompt_pack_drafts
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
@@ -354,6 +355,29 @@ def starter_prompts():
     return render_page("prompts")
 
 
+@app.route("/prompt-pack-drafts")
+def prompt_pack_drafts_page():
+    theme = seasonal.current_theme(preview=request.args.get("theme"))
+    html = seasonal.stamp_html(prompt_pack_drafts.page_html(), theme)
+    html = html.replace("</head>", seasonal.STYLESHEET_TAG + "\n</head>", 1)
+    resp = Response(html, mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/prompt-pack-drafts/<filename>")
+def prompt_pack_draft_file(filename):
+    try:
+        data = prompt_pack_drafts.file_bytes(filename)
+    except KeyError:
+        abort(404)
+    resp = Response(data, mimetype="text/markdown")
+    resp.headers["Content-Type"] = "text/markdown; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % filename
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.route("/api/content", methods=["GET", "POST"])
 def api_content():
     if request.method == "GET":
@@ -417,6 +441,9 @@ def _login_page(message, nxt="/"):
 @app.route("/<path:path>")
 def assets(path):
     if path in BLOCKED_FILES or path.endswith((".py", ".json")):
+        abort(404)
+    drafts_dir = prompt_pack_drafts.DIR_NAME
+    if path == drafts_dir or path.startswith(drafts_dir + "/"):
         abort(404)
     full = os.path.join(BASE, path)
     if os.path.isfile(full):
