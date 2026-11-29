@@ -14,6 +14,7 @@ Environment variables (set these on Render → Environment):
   ADMIN_PASSWORD  — the password to reach edit mode. If unset, editing is
                     disabled and the site is simply read-only for everyone.
   STRIPE_SECRET_KEY  : live secret for prompt pack delivery. Never commit it.
+  STRIPE_PRICE_ID_29 : Price id for the one-pack checkout. Optional.
   STRIPE_PRICE_ID_49 : Price id for the two-pack checkout.
   STRIPE_PRICE_ID_99 : Price id for the ten-pack checkout.
 """

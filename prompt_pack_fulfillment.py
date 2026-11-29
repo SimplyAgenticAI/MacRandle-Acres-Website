@@ -2,16 +2,30 @@
 
 Payment Links should send the buyer here with ?session_id={CHECKOUT_SESSION_ID}.
 
-The match uses STRIPE_PRICE_ID_49 and STRIPE_PRICE_ID_99. The ids below are
-the expected live values, written here so a person can set those env vars.
-They are not a second way in. A session whose Price id is only in this
-comment does not unlock a file when the env vars are set to something else.
+The match uses STRIPE_PRICE_ID_29, STRIPE_PRICE_ID_49, and STRIPE_PRICE_ID_99.
+The ids below are the expected live values, written here so a person can set
+those env vars. They are not a second way in. A session whose Price id is
+only in this comment does not unlock a file when the env vars are set to
+something else. STRIPE_PRICE_ID_29 may be unset. When it is unset, the $49
+and $99 checkouts still deliver, and a $29 session does not unlock a file.
 
+  $29  STRIPE_PRICE_ID_29  price_1UhHYTKAWBo2NxJs4a9Ot12U
+       One catalog file, chosen on the checkout dropdown.
   $49  STRIPE_PRICE_ID_49  price_1UhCaWKAWBo2NxJswMYfPMut
        Exactly two different packs, chosen on the checkout dropdowns.
   $99  STRIPE_PRICE_ID_99  price_1UhCaXKAWBo2NxJsoA7pmxWu
        Zip of all ten packs in prompt_pack_draft_files/.
   The $149 setup-call Price is a different id and must never deliver a pack.
+
+$29 Payment Link custom field. Required dropdown. Stripe option values must
+be alphanumeric, so the value is the token below and the label shown to the
+buyer is that file's H1.
+
+  key agent
+  label Which agent
+
+Allowed values are the same tokens as the $49 dropdowns, mapped to the same
+files. Do not change the $49 keys.
 
 $49 Payment Link custom fields. Both are required dropdowns. Stripe option
 values must be alphanumeric, so the value is the token below and the label
@@ -22,8 +36,8 @@ shown to the buyer is that file's H1.
   key secondpack
   label Second agent
 
-Allowed values, exactly, for both dropdowns. The label is the short name.
-The value stays the token. Do not change the keys.
+Allowed values, exactly, for the $29 dropdown and both $49 dropdowns. The
+label is the short name. The value stays the token. Do not change the keys.
 
   value gmail           label Gmail Manager
   value linkedin        label LinkedIn Manager
@@ -49,6 +63,8 @@ import prompt_pack_drafts as drafts
 # Not a Payment Link URL. The redirect query uses this name.
 SESSION_PARAM = "session_id"
 
+ONE_PACK_KEY = "agent"
+ONE_PACK_LABEL = "Which agent"
 FIRST_PACK_KEY = "firstpack"
 FIRST_PACK_LABEL = "First agent"
 SECOND_PACK_KEY = "secondpack"
@@ -69,6 +85,7 @@ PACK_VALUE_TO_FILE = (
     ("googlebusiness", "google-business-manager-pack.md"),
 )
 
+ZIP_ONE = "macrandle-acres-one-agent.zip"
 ZIP_TWO = "macrandle-acres-any-two.zip"
 ZIP_ALL = "macrandle-acres-ready-to-run-ai-agents.zip"
 
@@ -77,6 +94,7 @@ MSG_NEED_SESSION = "Open this page from the link you get after you pay."
 MSG_NOT_CONFIRMED = "We could not confirm this checkout."
 MSG_NOT_PAID = "This checkout is not paid, so no file is available."
 MSG_NOT_A_PACK = "This payment is not a Ready-to-Run AI Agents purchase, so no file is available."
+MSG_NEED_ONE = "We will confirm which one you chose. No file is attached on this page."
 MSG_NEED_TWO = "We will confirm which two you chose. No file is attached on this page."
 
 _LIVE_SECRET = re.compile(r"^(sk|rk)_live_[A-Za-z0-9]+$")
@@ -218,12 +236,27 @@ def chosen_filenames(session):
     return tuple(name for name in drafts.FILES if name in picked)
 
 
+def chosen_one_filename(session):
+    """One catalog file from the agent dropdown, or None when it is not exact."""
+    name = pack_value_map().get(_one_dropdown(session, ONE_PACK_KEY) or "")
+    if not name:
+        return None
+    picked = tuple(item for item in drafts.FILES if item == name)
+    if len(picked) != 1:
+        return None
+    return picked[0]
+
+
 def fulfill(session_id):
     """Return a zip delivery, or an error that includes no pack file."""
     secret = _env("STRIPE_SECRET_KEY")
     price_49 = _env("STRIPE_PRICE_ID_49")
     price_99 = _env("STRIPE_PRICE_ID_99")
-    if not _live_secret(secret) or not price_49 or not price_99 or price_49 == price_99:
+    price_29 = _env("STRIPE_PRICE_ID_29")
+    known = [price_49, price_99]
+    if price_29:
+        known.append(price_29)
+    if not _live_secret(secret) or not price_49 or not price_99 or len(set(known)) != len(known):
         return _error(MSG_NOT_CONFIGURED)
     session_id = (session_id or "").strip()
     if not session_id:
@@ -239,11 +272,16 @@ def fulfill(session_id):
     if session.get("payment_status") != "paid":
         return _error(MSG_NOT_PAID)
     prices = set(price_ids_of(session))
-    pack_prices = {price for price in prices if price in (price_49, price_99)}
+    pack_prices = {price for price in prices if price in known}
     if prices != pack_prices or len(pack_prices) != 1:
         return _error(MSG_NOT_A_PACK)
     if price_99 in pack_prices:
         return Delivery("zip", body=drafts.zip_bytes(drafts.FILES), filename=ZIP_ALL)
+    if price_29 and price_29 in pack_prices:
+        name = chosen_one_filename(session)
+        if not name:
+            return _error(MSG_NEED_ONE)
+        return Delivery("zip", body=drafts.zip_bytes((name,)), filename=ZIP_ONE)
     names = chosen_filenames(session)
     if not names or len(names) != 2:
         return _error(MSG_NEED_TWO)
