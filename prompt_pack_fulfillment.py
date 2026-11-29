@@ -75,7 +75,7 @@ ZIP_ALL = "macrandle-acres-ready-to-run-ai-agents.zip"
 MSG_NOT_CONFIGURED = "Delivery is not configured."
 MSG_NEED_SESSION = "Open this page from the link you get after you pay."
 MSG_NOT_CONFIRMED = "We could not confirm this checkout."
-MSG_NOT_PAID = "This checkout is not paid, so no pack file is available."
+MSG_NOT_PAID = "This checkout is not paid, so no file is available."
 MSG_NOT_A_PACK = "This payment is not a Ready-to-Run AI Agents purchase, so no file is available."
 MSG_NEED_TWO = "We will confirm which two you chose. No file is attached on this page."
 
