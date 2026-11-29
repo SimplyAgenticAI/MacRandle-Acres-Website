@@ -380,49 +380,72 @@ class PublicSiteTests(unittest.TestCase):
 
     def test_starter_prompt_builder(self):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
-        self.assertEqual(html.count('data-live-check="sp-build-your-first-grok-prompt"'), 1)
+        self.assertEqual(html.count('data-live-check="sp-one-box-grok-prompt"'), 1)
+        self.assertNotIn('data-live-check="sp-build-your-first-grok-prompt"', html)
         self.assertLess(html.index('id="cheaper"'), html.index('id="sp-prompt-builder"'))
         self.assertLess(html.index('id="sp-prompt-builder"'), html.index('id="sp-cta"'))
         section = html.split('id="sp-prompt-builder"', 1)[1].split('id="sp-cta"', 1)[0]
         self.assertIn("Build your first Grok prompt", section)
         self.assertIn(
-            "Fill in the three fields. This page writes a Grok system prompt "
-            "and a short setup list you can copy. It updates as you type.",
+            "Describe what you want done. This page wraps it in a Grok system prompt "
+            "and a short setup list you can copy.",
             section,
         )
         self.assertIn(
             "This writes a starting prompt. It does not create the bot, set it up, or connect any accounts.",
             section,
         )
-        for field_id, label, placeholder in (
-            ("sp-build-does", "What does it do?", "Answer questions about my services"),
-            ("sp-build-who", "Who is it for?", "New visitors on my website"),
-            ("sp-build-access", "What can it access?", "My public website and the notes I paste in"),
-        ):
-            tag = re.search(r'<textarea\b[^>]*\bid="%s"[^>]*>' % field_id, section)
-            self.assertIsNotNone(tag, field_id)
-            self.assertIn("required", tag.group(0))
-            self.assertIn('placeholder="%s"' % placeholder, tag.group(0))
-            self.assertIn(label, section)
+        self.assertEqual(len(re.findall(r"<textarea\b", section)), 1)
+        tag = re.search(r'<textarea\b[^>]*\bid="sp-build-want"[^>]*>', section)
+        self.assertIsNotNone(tag)
+        self.assertIn("required", tag.group(0))
+        self.assertIn(
+            'placeholder="Take answering the same visitor questions off my plate so I can spend that time on calls."',
+            tag.group(0),
+        )
+        self.assertIn("Describe what you want done", section)
+        self.assertIn(">Build my prompt</button>", section)
+        self.assertRegex(section, r'\bid="sp-build-outputs"[^>]*\bhidden\b')
         self.assertIn('data-copy-for="sp-built-system"', section)
         self.assertIn('data-copy-for="sp-built-setup"', section)
         self.assertEqual(len(re.findall(r'data-copy-for="sp-built-(?:system|setup)"', section)), 2)
         self.assertIn('id="sp-built-system"', section)
         self.assertIn('id="sp-built-setup"', section)
         self.assertIn("data-copy-raw", section)
+        self.assertIn('data-ready="0"', section)
         self.assertIn("function copyText", html)
         self.assertIn("function fallbackCopy", html)
         self.assertIn('id="copyStatus"', html)
         self.assertIn("getElementById(key)", html)
-        self.assertIn("1. Open Grok.", section)
-        self.assertIn("2. Paste the system prompt into Grok.", section)
-        self.assertIn("3. Try it on one real task.", section)
-        self.assertIn("4. Adjust whatever is off.", section)
-        self.assertIn("You are a helper. This is your job.", section)
-        self.assertIn(
-            "Do not invent access, accounts, or results.",
-            section,
-        )
+        self.assertIn("textContent", section)
+        for sentence in (
+            "You are my working assistant. Your job is the work below. Do not interview me or ask a list of setup questions. If one thing is truly blocking, name it in a single sentence, then continue with what you have.",
+            "What I want done:",
+            "How to work:",
+            "Stay on that job.",
+            "Turn it into a result I can use, not a plan or a quiz.",
+            "Use only what I wrote here and what I paste in later. If you do not have a fact, say so. Do not invent access, accounts, clients, stats, or results.",
+            "Ask before you send a message, change a file, log into anything, or spend money.",
+            "Restate the job in one sentence, then do it.",
+            "1. Open Grok.",
+            "2. Paste the system prompt into Grok.",
+            "3. Try it on one real task.",
+            "4. Adjust whatever is off.",
+        ):
+            self.assertIn(sentence, section)
+        for gone in (
+            "What does it do?",
+            "Who is it for?",
+            "What can it access?",
+            "Fill in all three fields",
+            "Fill in the fields",
+            "You are a helper",
+            "It updates as you type",
+            "sp-build-does",
+            "sp-build-who",
+            "sp-build-access",
+        ):
+            self.assertNotIn(gone, html, gone)
         for banned in (
             "$149",
             "buy.stripe.com",
