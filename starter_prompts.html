@@ -107,9 +107,20 @@ section{padding:28px 0}
 .builder .prompt-top h3{overflow-wrap:anywhere}
 .builder .build-out{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-family:inherit;font-size:15.5px;line-height:1.55;color:var(--ink2);background:var(--cream);border-radius:12px;padding:14px 16px;margin:0;max-width:100%;min-width:0}
 section.builder{padding:36px 0 28px}
+.packs{padding:8px 0 4px}
+.packs .sec-head{margin:28px 0 16px}
+.packs .wrap > .sec-head:first-child{margin-top:0}
+.packs .intro{color:var(--ink2);font-size:17px;margin:0 0 16px}
+.packs .pack-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
+.packs .pack-soon{margin:0;color:var(--ink3);font-size:13.5px;font-weight:600}
+.packs .btn{white-space:normal;text-align:center}
+.packs .btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.packs .btn:disabled:hover{transform:none;box-shadow:none}
 .final{padding:36px 0 20px}
 .final-box{border-radius:24px;padding:48px 28px;text-align:center;background:linear-gradient(160deg,#26543f,#1a3b2d);color:var(--cream);box-shadow:var(--shadow)}
 .final h2{color:var(--cream);font-size:clamp(28px,4.4vw,40px);font-weight:600;max-width:640px;margin:0 auto 22px}
+.final-box .cta-lead{max-width:640px;margin:0 auto 16px;font-size:16.5px;line-height:1.65}
+.final-box .cta-still{margin:0 0 12px;font-weight:700;font-size:14px;color:var(--gold-l)}
 footer{background:linear-gradient(180deg,#1c4032,#152e24);color:rgba(246,244,236,.72);padding:44px 0 42px;text-align:center;margin-top:28px}
 footer .fbrand{display:flex;align-items:center;justify-content:center;gap:11px;font-family:'Inter',system-ui,sans-serif;font-weight:700;font-size:20px;color:var(--cream);margin-bottom:8px}
 footer .ftag{font-family:'Fraunces',Georgia,serif;font-style:italic;color:var(--gold-l);font-size:16px;margin-bottom:8px}
@@ -433,10 +444,51 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
  </script>
 </section>
 
+<section class="packs" id="sp-prompt-packs" data-live-check="sp-prompt-packs-draft">
+ <div class="wrap">
+  <div class="sec-head"><h2 id="sp-packs-free-title">Starter pack, free</h2></div>
+  <article class="prompt" id="sp-free-starter">
+   <p class="prompt-body">One agent to start with. A weekday Gmail summary that drafts replies and never sends them.</p>
+   <div class="pack-actions">
+    <a class="btn btn-gold" href="#sp-free-starter">Get the free starter pack</a>
+    <p class="pack-soon">On this page. No download file yet.</p>
+   </div>
+  </article>
+  <div class="sec-head"><h2 id="sp-packs-each-title">Individual agents, $49 each</h2></div>
+  <p class="intro">Each one is the full recipe: system prompt, setup steps, example uses, and the rules it won't cross.</p>
+  <div class="prompts">
+   <article class="prompt">
+    <p class="prompt-body">Gmail Manager. Weekday inbox summary, who's waiting on you, lead replies at the top, drafts only.</p>
+    <div class="pack-actions">
+     <button class="btn btn-gold" type="button" disabled aria-describedby="sp-gmail-soon">Get this pack, $49</button>
+     <p class="pack-soon" id="sp-gmail-soon">Checkout is not linked yet.</p>
+    </div>
+   </article>
+   <article class="prompt">
+    <p class="prompt-body">LinkedIn Manager. Three days a week. Genuine comments and one short post draft. Nothing publishes without your yes. Stops if LinkedIn shows a warning.</p>
+    <div class="pack-actions">
+     <button class="btn btn-gold" type="button" disabled aria-describedby="sp-linkedin-soon">Get this pack, $49</button>
+     <p class="pack-soon" id="sp-linkedin-soon">Checkout is not linked yet.</p>
+    </div>
+   </article>
+  </div>
+  <div class="sec-head"><h2 id="sp-packs-bundle-title">Full bundle, $99</h2></div>
+  <article class="prompt">
+   <p class="prompt-body">Gmail Manager, LinkedIn Manager, and additional agent packs, as downloads. This is not the setup call.</p>
+   <div class="pack-actions">
+    <button class="btn btn-gold" type="button" disabled aria-describedby="sp-bundle-soon">Get the full bundle, $99</button>
+    <p class="pack-soon" id="sp-bundle-soon">Checkout is not linked yet.</p>
+   </div>
+  </article>
+ </div>
+</section>
+
 <section class="final" id="sp-cta">
  <div class="wrap">
   <div class="final-box">
-   <h2 data-edit="sp_cta_h">Want help setting up your first AI agent?</h2>
+   <h2 data-edit="sp_cta_h">Grab a ready-made prompt pack</h2>
+   <p class="cta-lead" data-edit="sp_cta_lead">These are the agent recipes I actually use. Copy one in, and it runs in your own AI account. Want me to set it up with you instead? That's still the $149 call.</p>
+   <p class="cta-still" data-edit="sp_cta_still">Still want help setting it up?</p>
    <a class="btn btn-gold pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener"><span data-edit="sp_pay_v6">Pay $149 and get started</span></a>
    <p style="margin-top:14px"><a href="/book?type=agent"><span data-edit="sp_cta_btn">Book a Lucid Marketing call</span></a> · <a href="/book?type=audit">Or book a free Growth Audit</a></p>
   </div>
