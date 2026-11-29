@@ -344,11 +344,12 @@ class PromptPackDeliveryTests(unittest.TestCase):
             1,
         )
         self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get all ten packs, \$99</button>", packs)),
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>All 10 packs, \$99</button>", packs)),
             1,
         )
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
-        self.assertNotIn("buy.stripe.com", packs)
+        self.assertNotIn("buy.stripe.com", packs.split(">All 10 packs, $99</button>", 1)[0])
+        self.assertIn("buy.stripe.com", packs.split(">All 10 packs, $99</button>", 1)[1])
         self.assertIn("On this page. No download file yet.", packs)
         self.assertNotIn(".md", packs)
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
@@ -356,7 +357,8 @@ class PromptPackDeliveryTests(unittest.TestCase):
         self.assertEqual(len(set(hrefs)), 1)
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
-        self.assertEqual(nav.count(hrefs[0]), 1)
+        self.assertEqual(nav.count(hrefs[0]), 0)
+        self.assertIn("All 10 packs, $99", nav)
         self.assertEqual(cta.count(hrefs[0]), 1)
         self.assertEqual(html.count(hrefs[0]), 2)
         thanks = self.client.get("/thank-you").get_data(as_text=True)

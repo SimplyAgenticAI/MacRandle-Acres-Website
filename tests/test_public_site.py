@@ -382,12 +382,13 @@ class PublicSiteTests(unittest.TestCase):
             "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
-        self.assertIn("All ten packs, $99", packs)
+        self.assertLess(packs.index("All 10 packs, $99"), packs.index("Two packs, $49"))
+        self.assertIn("All 10 packs, $99", packs)
         self.assertIn(
-            "All ten downloadable prompt packs listed above. "
-            "You run them in your own AI account. This is not the $149 setup call.",
+            "All ten downloadable prompt packs. You run them in your own AI account.",
             packs,
         )
+        self.assertNotIn("This is not the $149 setup call.", packs.split("All 10 packs, $99", 1)[1].split("Two packs, $49", 1)[0])
         self.assertIn("Skool Manager Prompt Pack", packs)
         self.assertIn("YouTube Manager Prompt Pack", packs)
         self.assertIn("Graphics Manager Prompt Pack (GPT Manager)", packs)
@@ -395,17 +396,16 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("additional agent packs", packs)
         self.assertNotIn("Full bundle, $99", packs)
         self.assertIn(">Get two packs, $49</button>", packs)
-        self.assertIn(">Get all ten packs, $99</button>", packs)
+        self.assertIn(">All 10 packs, $99</button>", packs)
         self.assertEqual(packs.count("Checkout is not linked yet."), 2)
-        self.assertNotIn("buy.stripe.com", packs)
-        self.assertNotIn("stripe.com", packs)
+        self.assertNotIn('href="https://buy.stripe.com', packs.split(">All 10 packs, $99</button>", 1)[0])
         self.assertNotIn("free download", packs.lower())
         self.assertEqual(
             len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get two packs, \$49</button>", packs)),
             1,
         )
         self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get all ten packs, \$99</button>", packs)),
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>All 10 packs, \$99</button>", packs)),
             1,
         )
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
@@ -503,8 +503,8 @@ class PublicSiteTests(unittest.TestCase):
             self.assertNotIn(gone, html, gone)
         builder = html.split('id="sp-prompt-builder"', 1)[1].split('id="sp-prompt-packs"', 1)[0]
         self.assertNotIn("$149", builder)
+        self.assertNotIn("buy.stripe.com", builder)
         for banned in (
-            "buy.stripe.com",
             "/ai-employee",
             "/api/",
             "Most people",
@@ -525,7 +525,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('href="/book?type=agent"', cta)
         self.assertIn('href="/book?type=audit"', cta)
         self.assertIn("pay-149", cta)
-        self.assertNotIn("buy.stripe.com", section)
+        self.assertNotIn("buy.stripe.com", builder)
 
     def test_homepage_and_scorecards_only_claim_meta_metrics(self):
         """Removed call, conversation, nurture, and appointment metrics stay out.
@@ -830,11 +830,13 @@ class PublicSiteTests(unittest.TestCase):
         self.assertLess(home.index('id="voice"'), home.index('id="help"'))
         self.assertLess(home.index('id="help"'), home.index('id="facebook"'))
         self.assertLess(home.index('id="facebook"'), home.index('id="how-i-work"'))
-        self.assertLess(home.index('id="how-i-work"'), home.index('id="promise"'))
+        self.assertLess(home.index('id="how-i-work"'), home.index('id="ai-employee"'))
+        self.assertLess(home.index('id="ai-employee"'), home.index('id="promise"'))
+        self.assertLess(home.index('id="lucid"'), home.index('id="ai-employee"'))
 
         help_html = home.split('id="help"', 1)[1].split('id="facebook"', 1)[0]
         fb_html = home.split('id="facebook"', 1)[1].split('id="how-i-work"', 1)[0]
-        how_html = home.split('id="how-i-work"', 1)[1].split('id="promise"', 1)[0]
+        how_html = home.split('id="how-i-work"', 1)[1].split('id="ai-employee"', 1)[0]
 
         help_titles = re.findall(r"<h3[^>]*>(.*?)</h3>", help_html)
         self.assertEqual(help_titles, [
@@ -1095,7 +1097,11 @@ class RealResultsTests(unittest.TestCase):
         self.assertEqual(home.count('data-live-check="home-packs-link-no-results"'), 1)
         self.assertIn('data-live-check="home-packs-link-no-results"', spot)
         self.assertIn('href="/starter-prompts">See the prompt packs</a>', spot)
-        self.assertIn("Ready-made prompt packs you run in your own AI account.", spot)
+        self.assertIn(
+            "If you want to run some of this yourself, these are ready-made prompt packs you run in your own AI account. Grok bots are the recommended place to run them.",
+            spot,
+        )
+        self.assertEqual(home.count('data-live-check="home-grok-packs-order-sp-layout"'), 1)
         self.assertNotIn("Your first AI agent, set up with you on a call.", spot)
         self.assertNotIn("$149", spot)
         self.assertNotIn("buy.stripe.com", spot)
