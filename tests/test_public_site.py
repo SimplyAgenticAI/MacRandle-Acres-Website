@@ -382,15 +382,18 @@ class PublicSiteTests(unittest.TestCase):
             "You run it in your own AI account. This is not the $149 setup call.",
             packs,
         )
-        self.assertIn("Any two, $49", packs)
+        self.assertIn("Any three, $49", packs)
         self.assertIn(
-            "Choose any two of the ten listed. "
+            "Choose any three of the ten listed. "
             "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
+        self.assertIn('id="sp-packs-each-title">Any three, $49</h2>', packs)
+        self.assertNotIn("Any two", packs)
+        self.assertNotIn("Get any two", packs)
         self.assertLess(packs.index("Starter pack, free"), packs.index("One agent, $29"))
-        self.assertLess(packs.index("One agent, $29"), packs.index("Any two, $49"))
-        self.assertLess(packs.index("Any two, $49"), packs.index("Ready-to-Run AI Agents, $99"))
+        self.assertLess(packs.index("One agent, $29"), packs.index("Any three, $49"))
+        self.assertLess(packs.index("Any three, $49"), packs.index("Ready-to-Run AI Agents, $99"))
         self.assertIn("Ready-to-Run AI Agents, $99", packs)
         before_bundle = packs.split('id="sp-packs-bundle-title"', 1)[0]
         after_bundle = packs.split('id="sp-packs-bundle-title"', 1)[1]
@@ -409,7 +412,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("additional agent packs", packs)
         self.assertNotIn("Full bundle, $99", packs)
         self.assertIn('href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one</a>', packs)
-        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any two</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three</a>', packs)
         self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>', packs)
         self.assertEqual(html.count('data-live-check="agent-one-29-2026-11-29"'), 1)
         self.assertEqual(html.count("https://buy.stripe.com/cNi5kEb5936G0A41DH6g804"), 1)

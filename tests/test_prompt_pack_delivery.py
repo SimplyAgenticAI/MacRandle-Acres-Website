@@ -42,12 +42,14 @@ EXPECTED_H1 = {
 
 
 def _session(payment_status="paid", price=PRICE_49, first="gmail", second="linkedin",
-             livemode=True, extra_prices=(), agent=None):
+             livemode=True, extra_prices=(), agent=None, third=None):
     fields = []
     if first is not None:
         fields.append({"key": "firstpack", "type": "dropdown", "dropdown": {"value": first}})
     if second is not None:
         fields.append({"key": "secondpack", "type": "dropdown", "dropdown": {"value": second}})
+    if third is not None:
+        fields.append({"key": "thirdpack", "type": "dropdown", "dropdown": {"value": third}})
     if agent is not None:
         fields.append({"key": "agent", "type": "dropdown", "dropdown": {"value": agent}})
     data = [{"price": {"id": price, "object": "price"}, "quantity": 1}]
@@ -153,9 +155,20 @@ class PromptPackDeliveryTests(unittest.TestCase):
         self.assertEqual(delivery.FIRST_PACK_LABEL, "First agent")
         self.assertEqual(delivery.SECOND_PACK_KEY, "secondpack")
         self.assertEqual(delivery.SECOND_PACK_LABEL, "Second agent")
+        self.assertRegex(delivery.THIRD_PACK_KEY, r"^[A-Za-z0-9]+$")
+        self.assertEqual(delivery.THIRD_PACK_KEY, "thirdpack")
+        self.assertEqual(delivery.THIRD_PACK_LABEL, "Third agent")
         self.assertLessEqual(len(delivery.ONE_PACK_LABEL), 50)
         self.assertLessEqual(len(delivery.FIRST_PACK_LABEL), 50)
         self.assertLessEqual(len(delivery.SECOND_PACK_LABEL), 50)
+        self.assertLessEqual(len(delivery.THIRD_PACK_LABEL), 50)
+        self.assertIn("key thirdpack", delivery.__doc__)
+        self.assertIn("label Third agent", delivery.__doc__)
+        self.assertIn("New checkouts are any three.", delivery.__doc__)
+        self.assertIn("only the two dropdowns still delivers those two.", delivery.__doc__)
+        self.assertEqual(delivery.ZIP_TWO, "macrandle-acres-any-two.zip")
+        self.assertEqual(delivery.ZIP_THREE, "macrandle-acres-any-three.zip")
+        self.assertIn(DOCUMENTED_49, delivery.__doc__)
         self.assertIn("STRIPE_PRICE_ID_29", delivery.__doc__)
         self.assertIn(DOCUMENTED_29, delivery.__doc__)
         self.assertIn("not a second way in", delivery.__doc__)
@@ -225,6 +238,72 @@ class PromptPackDeliveryTests(unittest.TestCase):
         joined = b"\n".join(members.values())
         self.assertNotIn(b"You are my Gmail Manager", joined)
         self.assertNotIn(b"You are my YouTube Manager", joined)
+
+    def test_paid_49_three_distinct_packs_serves_only_those_files(self):
+        self.session = _session(first="gmail", second="linkedin", third="meta")
+        res = self._get()
+        members = self._members(res, delivery.ZIP_THREE)
+        self.assertEqual(set(members), {
+            "gmail-manager-pack.md",
+            "linkedin-manager-pack.md",
+            "meta-manager-pack.md",
+        })
+        for name in members:
+            self.assertEqual(members[name], drafts.paid_file_bytes(name), name)
+            self.assertNotIn(DRAFT_LINE, members[name], name)
+        self.assertIn(DRAFT_LINE, drafts.file_bytes("meta-manager-pack.md"))
+        self.assertNotIn(b"You are my TikTok Manager", res.data)
+        self.assertNotIn(delivery.ZIP_TWO, res.headers.get("Content-Disposition", ""))
+        os.environ["STRIPE_PRICE_ID_29"] = PRICE_29
+        self.session = _session(first=" youtube ", second="skool", third="stripe")
+        res = self._get()
+        members = self._members(res, delivery.ZIP_THREE)
+        self.assertEqual(set(members), {
+            "youtube-manager-pack.md",
+            "skool-manager-pack.md",
+            "stripe-manager-pack.md",
+        })
+
+    def test_thirdpack_present_but_not_three_distinct_serves_nothing(self):
+        cases = (
+            _session(first="gmail", second="linkedin", third="gmail"),
+            _session(first="gmail", second="gmail", third="linkedin"),
+            _session(first="gmail", second="linkedin", third="all"),
+            _session(first="gmail", second="linkedin", third=""),
+            _session(first="gmail", second=None, third="tiktok"),
+            _session(first=None, second=None, third="tiktok"),
+            _session(first="Gmail", second="linkedin", third="meta"),
+            _session(first="youtube", second="skool", third="youtube"),
+        )
+        for session in cases:
+            self.session = session
+            res = self._get()
+            self._assert_no_file(res, delivery.MSG_NEED_THREE)
+            self.assertNotIn(delivery.ZIP_TWO, res.headers.get("Content-Disposition", ""))
+            self.assertNotIn(delivery.ZIP_THREE, res.headers.get("Content-Disposition", ""))
+        self.session = _session(first="gmail", second="linkedin", third="tiktok")
+        self.session["custom_fields"].append(
+            {"key": "thirdpack", "type": "dropdown", "dropdown": {"value": "meta"}}
+        )
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NEED_THREE)
+        self.session = _session(first="gmail", second="linkedin")
+        self.session["custom_fields"].append(
+            {"key": "thirdpack", "type": "text", "text": {"value": "tiktok"}}
+        )
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NEED_THREE)
+
+    def test_paid_99_and_149_ignore_a_third_dropdown(self):
+        self.session = _session(price=PRICE_99, first="gmail", second="linkedin", third="tiktok")
+        res = self._get()
+        members = self._members(res, delivery.ZIP_ALL)
+        self.assertEqual(set(members), set(drafts.FILES))
+        self.session = _session(
+            price="price_149_setup_call", first="gmail", second="linkedin", third="tiktok"
+        )
+        res = self._get()
+        self._assert_no_file(res, delivery.MSG_NOT_A_PACK)
 
     def test_same_pack_twice_serves_nothing(self):
         self.session = _session(first="gmail", second="gmail")
@@ -473,7 +552,11 @@ class PromptPackDeliveryTests(unittest.TestCase):
         pay_149 = "https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"
         self.assertNotIn(pay_149, packs.split(">Ready-to-Run AI Agents</a>", 1)[0])
         self.assertIn(pay_149, packs.split(">Ready-to-Run AI Agents</a>", 1)[1])
-        self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", packs.split(">Ready-to-Run AI Agents</a>", 1)[1].split("Get any two", 1)[0])
+        self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", packs.split(">Ready-to-Run AI Agents</a>", 1)[1].split("Get any three", 1)[0])
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three</a>', packs)
+        self.assertIn('id="sp-packs-each-title">Any three, $49</h2>', packs)
+        self.assertNotIn("Any two", packs)
+        self.assertNotIn("Get any two", packs)
         self.assertIn("On this page. No download file yet.", packs)
         self.assertNotIn(".md", packs)
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)

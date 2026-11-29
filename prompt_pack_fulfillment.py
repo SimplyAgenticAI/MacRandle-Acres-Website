@@ -12,7 +12,8 @@ and $99 checkouts still deliver, and a $29 session does not unlock a file.
   $29  STRIPE_PRICE_ID_29  price_1UhHYTKAWBo2NxJs4a9Ot12U
        One catalog file, chosen on the checkout dropdown.
   $49  STRIPE_PRICE_ID_49  price_1UhCaWKAWBo2NxJswMYfPMut
-       Exactly two different packs, chosen on the checkout dropdowns.
+       New checkouts are any three. A paid session with only the two
+       dropdowns still delivers those two.
   $99  STRIPE_PRICE_ID_99  price_1UhCaXKAWBo2NxJsoA7pmxWu
        Zip of all ten packs in prompt_pack_draft_files/.
   The $149 setup-call Price is a different id and must never deliver a pack.
@@ -25,18 +26,23 @@ buyer is that file's H1.
   label Which agent
 
 Allowed values are the same tokens as the $49 dropdowns, mapped to the same
-files. Do not change the $49 keys.
+files. Do not change the firstpack or secondpack keys.
 
-$49 Payment Link custom fields. Both are required dropdowns. Stripe option
-values must be alphanumeric, so the value is the token below and the label
-shown to the buyer is that file's H1.
+$49 Payment Link custom fields. New checkouts have three required dropdowns.
+A paid session with only the two dropdowns still delivers those two. Stripe
+option values must be alphanumeric, so the value is the token below and the
+label shown to the buyer is that file's H1. Product name is Any three AI
+agents. Checkout note: Pick three different agents above. You run them in
+your own AI account. This is not the $149 setup call.
 
   key firstpack
   label First agent
   key secondpack
   label Second agent
+  key thirdpack
+  label Third agent
 
-Allowed values, exactly, for the $29 dropdown and both $49 dropdowns. The
+Allowed values, exactly, for the $29 dropdown and the $49 dropdowns. The
 label is the short name. The value stays the token. Do not change the keys.
 
   value gmail           label Gmail Manager
@@ -69,6 +75,8 @@ FIRST_PACK_KEY = "firstpack"
 FIRST_PACK_LABEL = "First agent"
 SECOND_PACK_KEY = "secondpack"
 SECOND_PACK_LABEL = "Second agent"
+THIRD_PACK_KEY = "thirdpack"
+THIRD_PACK_LABEL = "Third agent"
 
 # Stripe dropdown values are alphanumeric. The label the buyer sees is the H1.
 # Order matches prompt_pack_draft_files catalog order.
@@ -87,6 +95,7 @@ PACK_VALUE_TO_FILE = (
 
 ZIP_ONE = "macrandle-acres-one-agent.zip"
 ZIP_TWO = "macrandle-acres-any-two.zip"
+ZIP_THREE = "macrandle-acres-any-three.zip"
 ZIP_ALL = "macrandle-acres-ready-to-run-ai-agents.zip"
 
 MSG_NOT_CONFIGURED = "Delivery is not configured."
@@ -96,6 +105,7 @@ MSG_NOT_PAID = "This checkout is not paid, so no file is available."
 MSG_NOT_A_PACK = "This payment is not a Ready-to-Run AI Agents purchase, so no file is available."
 MSG_NEED_ONE = "We will confirm which one you chose. No file is attached on this page."
 MSG_NEED_TWO = "We will confirm which two you chose. No file is attached on this page."
+MSG_NEED_THREE = "We will confirm which three you chose. No file is attached on this page."
 
 _LIVE_SECRET = re.compile(r"^(sk|rk)_live_[A-Za-z0-9]+$")
 _LIVE_SESSION = re.compile(r"^cs_live_[A-Za-z0-9]+$")
@@ -225,6 +235,14 @@ def pack_value_map():
     return {value: filename for value, filename in PACK_VALUE_TO_FILE}
 
 
+def _custom_field_present(session, key):
+    """True when a custom field with this key is on the session at all."""
+    fields = session.get("custom_fields") if isinstance(session, dict) else None
+    if not isinstance(fields, list):
+        return False
+    return any(isinstance(field, dict) and field.get("key") == key for field in fields)
+
+
 def chosen_filenames(session):
     """Two distinct catalog files, or None when the choice is not exact."""
     mapping = pack_value_map()
@@ -234,6 +252,23 @@ def chosen_filenames(session):
         return None
     picked = {first, second}
     return tuple(name for name in drafts.FILES if name in picked)
+
+
+def chosen_three_filenames(session):
+    """Three distinct catalog files, or None when the choice is not exact."""
+    mapping = pack_value_map()
+    first = mapping.get(_one_dropdown(session, FIRST_PACK_KEY) or "")
+    second = mapping.get(_one_dropdown(session, SECOND_PACK_KEY) or "")
+    third = mapping.get(_one_dropdown(session, THIRD_PACK_KEY) or "")
+    if not first or not second or not third:
+        return None
+    picked = {first, second, third}
+    if len(picked) != 3:
+        return None
+    names = tuple(name for name in drafts.FILES if name in picked)
+    if len(names) != 3:
+        return None
+    return names
 
 
 def chosen_one_filename(session):
@@ -282,6 +317,11 @@ def fulfill(session_id):
         if not name:
             return _error(MSG_NEED_ONE)
         return Delivery("zip", body=drafts.zip_bytes((name,)), filename=ZIP_ONE)
+    if _custom_field_present(session, THIRD_PACK_KEY):
+        names = chosen_three_filenames(session)
+        if not names or len(names) != 3:
+            return _error(MSG_NEED_THREE)
+        return Delivery("zip", body=drafts.zip_bytes(names), filename=ZIP_THREE)
     names = chosen_filenames(session)
     if not names or len(names) != 2:
         return _error(MSG_NEED_TWO)
