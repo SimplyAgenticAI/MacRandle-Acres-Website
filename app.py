@@ -13,6 +13,9 @@ Environment variables (set these on Render → Environment):
   SECRET_KEY      — signs the admin session cookie (Render can auto-generate).
   ADMIN_PASSWORD  — the password to reach edit mode. If unset, editing is
                     disabled and the site is simply read-only for everyone.
+  STRIPE_SECRET_KEY  : live secret for prompt pack delivery. Never commit it.
+  STRIPE_PRICE_ID_49 : Price id for the two-pack checkout.
+  STRIPE_PRICE_ID_99 : Price id for the ten-pack checkout.
 """
 import os
 import re
@@ -26,6 +29,7 @@ from flask import (Flask, abort, request, session, redirect, jsonify,
 
 import seasonal
 import prompt_pack_drafts
+import prompt_pack_fulfillment
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
@@ -367,14 +371,27 @@ def prompt_pack_drafts_page():
 
 @app.route("/prompt-pack-drafts/<filename>")
 def prompt_pack_draft_file(filename):
-    try:
-        data = prompt_pack_drafts.file_bytes(filename)
-    except KeyError:
-        abort(404)
-    resp = Response(data, mimetype="text/markdown")
-    resp.headers["Content-Type"] = "text/markdown; charset=utf-8"
-    resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % filename
+    # Public copies are closed. Paid delivery reads the repo files itself.
+    abort(404)
+
+
+@app.route("/prompt-packs/download")
+@app.route("/prompt-packs/download/")
+def prompt_pack_download():
+    result = prompt_pack_fulfillment.fulfill(request.args.get("session_id"))
+    if result.kind == "zip" and result.body:
+        resp = Response(result.body, mimetype="application/zip")
+        resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % result.filename
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Robots-Tag"] = "noindex"
+        return resp
+    html = prompt_pack_fulfillment.error_page(result.message)
+    theme = seasonal.current_theme(preview=request.args.get("theme"))
+    html = seasonal.stamp_html(html, theme)
+    html = html.replace("</head>", seasonal.STYLESHEET_TAG + "\n</head>", 1)
+    resp = Response(html, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-store"
+    resp.headers["X-Robots-Tag"] = "noindex"
     return resp
 
 

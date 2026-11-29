@@ -2,7 +2,6 @@
 import hashlib
 import os
 import re
-from html import unescape
 
 os.environ["RUN_REMINDERS"] = "0"
 os.environ["SECRET_KEY"] = "test-secret-key"
@@ -32,39 +31,35 @@ FILE_SHA256 = {
 }
 
 
-def _text_content(fragment):
-    text = re.sub(r"<[^>]+>", " ", fragment)
-    text = unescape(text)
-    return re.sub(r"\s+", " ", text)
-
-
-def _visible_line(line):
-    if line.startswith("## "):
-        line = line[3:]
-    elif line.startswith("# "):
-        line = line[2:]
-    elif line.startswith("- "):
-        line = line[2:]
-    else:
-        numbered = re.match(r"\d+\. (.*)", line)
-        if numbered:
-            line = numbered.group(1)
-    return line.replace("**", "").strip()
+def _system_prompt_opener(name):
+    in_code = False
+    for line in drafts.file_text(name).splitlines():
+        if line.startswith("```"):
+            if in_code:
+                break
+            in_code = True
+            continue
+        if in_code and line.startswith("You are"):
+            return line
+    raise AssertionError("no system prompt opener in %s" % name)
 
 
 class PromptPackDraftTests(unittest.TestCase):
     def setUp(self):
         self.client = site.app.test_client()
 
-    def test_review_page_lists_every_attached_draft(self):
+    def test_review_page_lists_titles_and_hides_recipes(self):
         res = self.client.get("/prompt-pack-drafts")
         self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
         self.assertEqual(html.count('data-live-check="sp-pack-drafts-review"'), 1)
+        self.assertIn('<meta name="robots" content="noindex">', html)
         self.assertIn("<h1>Prompt pack drafts</h1>", html)
+        self.assertIn("Owner review", html)
         self.assertIn("This page is not a purchase.", html)
         self.assertIn("Checkout is not offered here.", html)
-        self.assertIn("Graphics Manager Prompt Pack (GPT Manager)", html)
+        self.assertIn(drafts.NOTE, html)
+        self.assertEqual(html.count("<li>"), 10)
         self.assertNotIn("$49", html)
         self.assertNotIn("$99", html)
         self.assertNotIn("buy.stripe.com", html)
@@ -73,46 +68,36 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertNotIn("\u2013", html)
         self.assertNotIn("README-drafts", html)
         self.assertNotIn(".zip", html)
+        self.assertNotIn(".md", html)
+        self.assertNotIn("Download", html)
+        self.assertNotIn('href="/prompt-pack-drafts/', html)
+        self.assertNotIn(DRAFT_LINE, html)
         for opening in ("Most people", "Some people", "There are certain", "A lot of people"):
             self.assertFalse(html.lstrip().startswith(opening), opening)
         self.assertNotIn("stop the scroll", html.lower())
-        self.assertEqual(html.count(DRAFT_LINE), 8)
 
         for name in drafts.FILES:
             self.assertEqual(FILE_SHA256[name], hashlib.sha256(drafts.file_bytes(name)).hexdigest())
-            stem = name[:-3]
-            start = html.index('<article class="draft" id="%s">' % stem)
-            end = html.index("</article>", start)
-            article = html[start:end]
-            text = _text_content(article)
-            if name in drafts.FILES_WITHOUT_DRAFT_LINE:
-                self.assertNotIn(DRAFT_LINE, article, name)
-            else:
-                self.assertEqual(article.count(DRAFT_LINE), 1, name)
-            self.assertIn('href="/prompt-pack-drafts/%s"' % name, article)
-            self.assertIn("Download %s" % name, article)
-            for line in drafts.file_text(name).splitlines():
-                if not line.strip() or line.strip() == "```":
-                    continue
-                visible = _visible_line(line)
-                self.assertIn(visible, text, "%s: %s" % (name, visible[:80]))
+            title = drafts.title_of(name)
+            self.assertIn("<li>%s</li>" % title, html)
+            self.assertNotIn(_system_prompt_opener(name), html, name)
+            self.assertNotIn(name, html, name)
 
-    def test_each_download_is_the_attached_file(self):
+    def test_public_draft_downloads_are_gone(self):
         for name in drafts.FILES:
             res = self.client.get("/prompt-pack-drafts/" + name)
-            self.assertEqual(res.status_code, 200, name)
-            raw = drafts.file_bytes(name)
-            self.assertEqual(res.data, raw, name)
-            self.assertEqual(hashlib.sha256(res.data).hexdigest(), FILE_SHA256[name], name)
-            disposition = res.headers.get("Content-Disposition", "")
-            content_type = res.headers.get("Content-Type", "")
-            self.assertIn('filename="%s"' % name, disposition, name)
-            self.assertIn("attachment", disposition.lower(), name)
-            self.assertIn("markdown", content_type, name)
+            self.assertEqual(res.status_code, 404, name)
+            self.assertNotIn(b"You are my", res.data, name)
+            self.assertNotIn("attachment", (res.headers.get("Content-Disposition") or "").lower(), name)
+            self.assertNotEqual(res.data, drafts.file_bytes(name), name)
+        gmail = self.client.get("/prompt-pack-drafts/gmail-manager-pack.md")
+        self.assertEqual(gmail.status_code, 404)
+        self.assertNotIn(b"You are my Gmail Manager", gmail.data)
         missing = self.client.get("/prompt-pack-drafts/readme-drafts.md")
         self.assertEqual(missing.status_code, 404)
         hidden = self.client.get("/prompt_pack_draft_files/gmail-manager-pack.md")
         self.assertEqual(hidden.status_code, 404)
+        self.assertNotIn(b"You are my Gmail Manager", hidden.data)
 
     def test_starter_prompts_links_the_review_page_and_keeps_checkout_unlinked(self):
         res = self.client.get("/starter-prompts")
