@@ -108,7 +108,7 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertIn('data-live-check="sp-prompt-packs-draft"', packs)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
         self.assertIn(
-            '<a href="/prompt-pack-drafts">Prompt pack titles</a>. '
+            '<a href="/prompt-pack-drafts">Owner title list</a>. '
             "That page is an owner list of titles. The full recipes are not on that page.",
             packs,
         )
@@ -118,27 +118,39 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertNotIn("/prompt-pack-drafts/", packs)
         self.assertEqual(packs.count("Checkout is not linked yet."), 0)
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
-        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">All 10 packs, $99</a>', packs)
-        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get two packs, $49</a>', packs)
-        self.assertLess(packs.index(">All 10 packs, $99</a>"), packs.index(">Get two packs, $49</a>"))
+        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any two</a>', packs)
+        self.assertLess(packs.index(">Ready-to-Run AI Agents</a>"), packs.index(">Get any two</a>"))
         self.assertIn("On this page. No download file yet.", packs)
+        self.assertIn(">Get the free starter pack</a>", packs)
         self.assertIn(
-            "Choose any two of these ten downloadable prompt packs. "
+            "Choose any two of the ten listed. "
             "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
-        ninety_nine = packs.split("All 10 packs, $99", 1)[1].split("Two packs, $49", 1)[0]
-        self.assertIn("All ten downloadable prompt packs. You run them in your own AI account.", ninety_nine)
+        ninety_nine = packs.split('id="sp-packs-bundle-title"', 1)[1].split('id="sp-packs-each-title"', 1)[0]
+        self.assertIn("All ten. You run them in your own AI account.", ninety_nine)
         self.assertNotIn("This is not the $149 setup call.", ninety_nine)
         self.assertIn("Pay $149 and get started", ninety_nine)
         self.assertIn(PAY_149, ninety_nine)
-        self.assertNotIn(PAY_149, packs.split(">All 10 packs, $99</a>", 1)[0])
+        self.assertNotIn(PAY_149, packs.split(">Ready-to-Run AI Agents</a>", 1)[0])
         listed = re.findall(r"<li>(.*?)</li>", packs)
-        self.assertEqual(listed, list(drafts.option_labels()))
+        self.assertEqual(listed, [
+            "Gmail Manager",
+            "LinkedIn Manager",
+            "TikTok Manager",
+            "Meta Manager",
+            "YouTube Manager",
+            "Skool Manager",
+            "Graphics Manager (GPT Manager)",
+            "Stripe Manager",
+            "GoHighLevel Manager",
+            "Google Business Manager",
+        ])
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
         self.assertEqual(html.count('data-live-check="sp-nav-no-overlap"'), 1)
         self.assertIn('data-live-check="sp-nav-no-overlap"', nav)
-        self.assertIn('href="#sp-prompt-packs">Prompt Packs</a>', nav)
+        self.assertIn('href="#sp-prompt-packs">AI Agents</a>', nav)
         self.assertIn(">Free Growth Audit</a>", nav)
         self.assertNotIn("/prompt-pack-drafts", nav)
 
@@ -153,7 +165,7 @@ class PromptPackDraftTests(unittest.TestCase):
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
         self.assertEqual(nav.count('href="%s"' % PAY_149), 0)
-        self.assertIn('href="#sp-packs-bundle-title">All 10 packs, $99</a>', nav)
+        self.assertIn('href="#sp-packs-bundle-title">Ready-to-Run AI Agents</a>', nav)
         self.assertEqual(cta.count('href="%s"' % PAY_149), 1)
         self.assertIn("Pay $149 and get started", cta)
         self.assertNotIn("\u2014", html)

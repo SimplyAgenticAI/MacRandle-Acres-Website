@@ -349,7 +349,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertLess(html.index("Refresh My Titles and Thumbnails"), html.index("Make Your Bots Cheaper to Run"))
         self.assertIn(">Copy</button>", html)
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
-        self.assertIn("Grab a ready-made prompt pack", cta)
+        self.assertIn("Want these set up with you?", cta)
         self.assertIn(
             "These are the agent recipes I actually use. Copy one in, and it runs in your own AI account. "
             "Want me to set it up with you instead? That's still the $149 call.",
@@ -376,27 +376,25 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('href="#sp-free-starter"', packs)
         self.assertIn(">Get the free starter pack</a>", packs)
         self.assertIn("No download file yet.", packs)
-        self.assertIn("Two packs, $49", packs)
+        self.assertIn("Any two, $49", packs)
         self.assertIn(
-            "Choose any two of these ten downloadable prompt packs. "
+            "Choose any two of the ten listed. "
             "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
-        self.assertLess(packs.index("All 10 packs, $99"), packs.index("Two packs, $49"))
-        self.assertIn("All 10 packs, $99", packs)
-        self.assertIn(
-            "All ten downloadable prompt packs. You run them in your own AI account.",
-            packs,
-        )
-        self.assertNotIn("This is not the $149 setup call.", packs.split("All 10 packs, $99", 1)[1].split("Two packs, $49", 1)[0])
-        self.assertIn("Skool Manager Prompt Pack", packs)
-        self.assertIn("YouTube Manager Prompt Pack", packs)
-        self.assertIn("Graphics Manager Prompt Pack (GPT Manager)", packs)
+        self.assertLess(packs.index("Ready-to-Run AI Agents"), packs.index("Any two, $49"))
+        self.assertIn("All ten. You run them in your own AI account.", packs)
+        self.assertNotIn("This is not the $149 setup call.", packs.split("Ready-to-Run AI Agents", 1)[1].split("Any two, $49", 1)[0])
+        self.assertIn("Skool Manager", packs)
+        self.assertIn("YouTube Manager", packs)
+        self.assertIn("Graphics Manager (GPT Manager)", packs)
+        self.assertNotIn("Prompt Pack", packs)
         self.assertNotIn("Individual agents, $49 each", packs)
         self.assertNotIn("additional agent packs", packs)
         self.assertNotIn("Full bundle, $99", packs)
-        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get two packs, $49</a>', packs)
-        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">All 10 packs, $99</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any two</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>', packs)
+        self.assertEqual(html.count('data-live-check="ready-to-run-ai-agents-names"'), 1)
         self.assertEqual(packs.count("Checkout is not linked yet."), 0)
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
         self.assertNotIn("disabled", packs.split("pack-actions", 1)[1].split("pack-quiet", 1)[0])
@@ -411,7 +409,7 @@ class PublicSiteTests(unittest.TestCase):
         home = self.client.get("/").get_data(as_text=True)
         home_nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
         home_footer = home.split("<footer>", 1)[1].split("</footer>", 1)[0]
-        self.assertIn('href="/starter-prompts#sp-prompt-packs">Prompt Packs</a>', home_nav)
+        self.assertIn('href="/starter-prompts#sp-prompt-packs">AI Agents</a>', home_nav)
         self.assertNotIn("/prompt-pack-drafts", home_nav)
         self.assertEqual(home_nav.count("/starter-prompts"), 1)
         self.assertIn('href="/starter-prompts"', home_footer)
@@ -513,7 +511,7 @@ class PublicSiteTests(unittest.TestCase):
             self.assertNotIn(banned, section, banned)
         self.assertIn('id="sp-cta"', html)
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
-        self.assertIn("Grab a ready-made prompt pack", cta)
+        self.assertIn("Want these set up with you?", cta)
         self.assertIn("Pay $149 and get started", cta)
         self.assertIn('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"', cta)
         self.assertIn("Book a Lucid Marketing call", cta)
@@ -1091,9 +1089,9 @@ class RealResultsTests(unittest.TestCase):
         spot = shown.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
         self.assertEqual(home.count('data-live-check="home-packs-link-no-results"'), 1)
         self.assertIn('data-live-check="home-packs-link-no-results"', spot)
-        self.assertIn('href="/starter-prompts">See the prompt packs</a>', spot)
+        self.assertIn('href="/starter-prompts">See the AI agents</a>', spot)
         self.assertIn(
-            "If you want to run some of this yourself, these are ready-made prompt packs you run in your own AI account. Grok bots are the recommended place to run them.",
+            "If you want to run some of this yourself, these are ready-made agents you run in your own AI account. Grok bots are the recommended place to run them.",
             spot,
         )
         self.assertEqual(home.count('data-live-check="home-grok-packs-order-sp-layout"'), 1)

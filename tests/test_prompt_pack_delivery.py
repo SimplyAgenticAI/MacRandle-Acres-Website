@@ -140,8 +140,8 @@ class PromptPackDeliveryTests(unittest.TestCase):
             self.assertLessEqual(len(EXPECTED_H1[name]), 100)
         self.assertRegex(delivery.FIRST_PACK_KEY, r"^[A-Za-z0-9]+$")
         self.assertRegex(delivery.SECOND_PACK_KEY, r"^[A-Za-z0-9]+$")
-        self.assertEqual(delivery.FIRST_PACK_LABEL, "First pack")
-        self.assertEqual(delivery.SECOND_PACK_LABEL, "Second pack")
+        self.assertEqual(delivery.FIRST_PACK_LABEL, "First agent")
+        self.assertEqual(delivery.SECOND_PACK_LABEL, "Second agent")
         self.assertLessEqual(len(delivery.FIRST_PACK_LABEL), 50)
         self.assertLessEqual(len(delivery.SECOND_PACK_LABEL), 50)
 
@@ -345,9 +345,9 @@ class PromptPackDeliveryTests(unittest.TestCase):
         self.assertNotIn("disabled", packs)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
         pay_149 = "https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"
-        self.assertNotIn(pay_149, packs.split(">All 10 packs, $99</a>", 1)[0])
-        self.assertIn(pay_149, packs.split(">All 10 packs, $99</a>", 1)[1])
-        self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", packs.split(">All 10 packs, $99</a>", 1)[1].split("Get two packs", 1)[0])
+        self.assertNotIn(pay_149, packs.split(">Ready-to-Run AI Agents</a>", 1)[0])
+        self.assertIn(pay_149, packs.split(">Ready-to-Run AI Agents</a>", 1)[1])
+        self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", packs.split(">Ready-to-Run AI Agents</a>", 1)[1].split("Get any two", 1)[0])
         self.assertIn("On this page. No download file yet.", packs)
         self.assertNotIn(".md", packs)
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
@@ -356,7 +356,7 @@ class PromptPackDeliveryTests(unittest.TestCase):
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
         self.assertEqual(nav.count(pay_149), 0)
-        self.assertIn('href="#sp-packs-bundle-title">All 10 packs, $99</a>', nav)
+        self.assertIn('href="#sp-packs-bundle-title">Ready-to-Run AI Agents</a>', nav)
         self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", nav)
         self.assertEqual(cta.count(pay_149), 1)
         self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", cta)
