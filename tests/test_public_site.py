@@ -51,7 +51,7 @@ class PublicSiteTests(unittest.TestCase):
     def test_positioning_is_not_real_estate_only_outside_that_section(self):
         home = self.client.get("/").get_data(as_text=True)
         nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
-        hero = home.split('id="top"', 1)[1].split('id="voice"', 1)[0]
+        hero = home.split('id="top"', 1)[1].split("</header>", 1)[0]
         self.assertNotIn("real estate", nav.lower())
         self.assertNotIn("real estate", hero.lower())
         self.assertIn("Growth Partner", hero)
@@ -525,18 +525,8 @@ class PublicSiteTests(unittest.TestCase):
         Retired keys in a saved scorecard are ignored instead of crashing.
         """
         home = self.client.get("/").get_data(as_text=True)
-        impact = home.split('id="impact"', 1)[1].split("</section>", 1)[0]
         self.assertNotIn('id="scorecard"', home)
-        self.assertIn('data-edit="mz2_n">Post engagement', impact)
-        self.assertIn('data-edit="mz2_s">Comments and shares, straight from Meta', impact)
-        self.assertIn('data-edit="mz3_n">Impressions', impact)
-        self.assertIn(
-            'data-edit="mz3_s">Straight from Meta insights, plus Ads Manager when we run ads',
-            impact,
-        )
-        self.assertIn('data-edit="mz4_n">New followers gained', impact)
-        self.assertIn('data-edit="mz4_s">Straight from Meta', impact)
-        self.assertIn('data-edit="mz1_n">Reach &amp; link clicks', impact)
+        self.assertNotIn('id="impact"', home)
         for gone in (
             "Calls from your ads",
             "Tracked call reporting",
@@ -544,14 +534,17 @@ class PublicSiteTests(unittest.TestCase):
             "Logged in your CRM",
             "Warm leads nurtured, then booked",
             "Counted, never guessed",
+            "Calls from ads",
+            "Conversations started",
+            "Warm leads nurtured",
+            "Appointments booked",
+            "Your real numbers, straight from Meta",
+            "I'm not another vendor",
         ):
-            self.assertNotIn(gone, impact)
-        for gone in ("Calls from ads", "Conversations started", "Warm leads nurtured", "Appointments booked"):
             self.assertNotIn(gone, home)
-        self.assertNotIn("\u2014", impact)
+        self.assertNotIn("\u2014", home)
         self.assertIn('data-edit="hero_h1a">Remove Friction.', home)
         self.assertIn('data-edit="hero_h1b">Accelerate Growth.', home)
-        self.assertIn("I'm not another vendor", home)
         self.assertIn("Talk to Alice, Jeff's AI assistant: (443) 323-1268", home)
         self.assertIn(".hero{position:relative;padding:40px 0 14px;text-align:center}", home)
         self.assertIn(".hero{padding:32px 0 10px}", home)
@@ -559,7 +552,6 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("border-bottom:1px solid var(--bd-soft);padding:12px 0}", home)
         self.assertIn("section{position:relative;padding:40px 0}", home)
         self.assertIn("section{padding:28px 0}", home)
-        self.assertIn("#ai-employee{padding-top:8px}", home)
         # Saved admin overrides live in content.json and replace matching data-edit
         # keys for every visitor. These keys are unset, so the new defaults show.
         content = site.load_content("main")
@@ -712,16 +704,6 @@ class PublicSiteTests(unittest.TestCase):
         for phrase in (
             "I help you get seen, get conversations going, and turn them into customers on Facebook, Instagram and beyond.",
             "You tell me what's on your plate and I take it off.",
-            "Profiles that pop",
-            "Posts that get seen",
-            "More real conversations",
-            "Local groups",
-            "Ads that make sense",
-            "Go High Level set up right",
-            'data-edit="voice_h2hi">"marketing."',
-            "You want reliability without the overhead.",
-            "showing you what moved",
-            "Straight from Meta insights, plus Ads Manager when we run ads",
             'data-edit="card1_h3">Instant replies',
             'data-edit="card2_h3">Follow-up texts',
             'data-edit="card3_h3">Ad check-ups',
@@ -730,7 +712,6 @@ class PublicSiteTests(unittest.TestCase):
             "I set up follow-up texts and emails in Go High Level so fewer leads slip through.",
             "If you run ads, I review them regularly and shift budget toward what gets clicks, messages and calls.",
             "I help you set up booking links and reminders so people can book you easily.",
-            "Your real numbers, straight from Meta, yours to verify.</div>",
             "Monthly plans. Pick how much you want me to take on.",
             "Done for you, done with you, or I teach you how.",
             "Black Friday sale price, through Dec 1",
@@ -749,17 +730,17 @@ class PublicSiteTests(unittest.TestCase):
             "Quarterly plan",
             "look great, load fast, and come with booking and contact forms built in",
             "On a free call, I'll look at your profiles, page and posts and tell you the first three things I'd fix.",
-            "Clear marketing. You always know what I did and why.",
             "a growth partner based in Salisbury, MD",
             "Jeff Randle, Growth Partner.",
             '"telephone":"+1-443-323-1268"',
             '"jobTitle":"Growth Partner"',
         ):
             self.assertIn(phrase, home, phrase)
-        voice = home.split('id="voice"', 1)[1].split("</section>", 1)[0]
-        self.assertIn("Why it matters", voice)
-        self.assertIn('Nobody wakes up wanting <span class="accent-text" data-edit="voice_h2hi">"marketing."</span>', voice)
-        self.assertEqual(home.count("You want reliability without the overhead."), 1)
+        self.assertNotIn('id="voice"', home)
+        self.assertNotIn('id="lucid"', home)
+        self.assertNotIn("Profiles that pop", home)
+        self.assertNotIn("You want reliability without the overhead.", home)
+        self.assertNotIn("Clear marketing. You always know what I did and why.", home)
         for quote in (
             "You want people to find you, trust you and call.",
             "I don't want opportunities slipping.",
@@ -820,16 +801,15 @@ class PublicSiteTests(unittest.TestCase):
 
     def test_sample_homepage_sections(self):
         home = self.client.get("/").get_data(as_text=True)
-        self.assertLess(home.index('id="voice"'), home.index('id="help"'))
-        self.assertLess(home.index('id="help"'), home.index('id="facebook"'))
-        self.assertLess(home.index('id="facebook"'), home.index('id="how-i-work"'))
-        self.assertLess(home.index('id="how-i-work"'), home.index('id="ai-employee"'))
-        self.assertLess(home.index('id="ai-employee"'), home.index('id="promise"'))
-        self.assertLess(home.index('id="lucid"'), home.index('id="ai-employee"'))
+        self.assertLess(home.index('id="help"'), home.index('id="how-i-work"'))
+        self.assertLess(home.index('id="how-i-work"'), home.index('id="outcomes"'))
+        self.assertLess(home.index('id="outcomes"'), home.index('id="pricing"'))
+        self.assertLess(home.index('id="jeff"'), home.index('id="websites"'))
+        for gone in ('id="voice"', 'id="lucid"', 'id="facebook"', 'id="ai-employee"', 'id="promise"', 'id="real-estate"'):
+            self.assertNotIn(gone, home, gone)
 
-        help_html = home.split('id="help"', 1)[1].split('id="facebook"', 1)[0]
-        fb_html = home.split('id="facebook"', 1)[1].split('id="how-i-work"', 1)[0]
-        how_html = home.split('id="how-i-work"', 1)[1].split('id="ai-employee"', 1)[0]
+        help_html = home.split('id="help"', 1)[1].split('id="how-i-work"', 1)[0]
+        how_html = home.split('id="how-i-work"', 1)[1].split('id="outcomes"', 1)[0]
 
         help_titles = re.findall(r"<h3[^>]*>(.*?)</h3>", help_html)
         self.assertEqual(help_titles, [
@@ -846,27 +826,25 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("I've run 200+ real estate ads.", help_html)
         self.assertIn("I've used Go High Level for years.", help_html)
         self.assertIn("AI agents and automation", help_html)
+        self.assertIn("pinned post", help_html)
+        self.assertIn("simple weekly set of stories", help_html)
+        self.assertIn("without a pitch or spam", help_html)
+        self.assertIn("badges and challenges Meta gives you", help_html)
+        self.assertIn(
+            "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
+            help_html,
+        )
+        self.assertIn('data-live-check="home-tighten-2026-11-29"', help_html)
         self.assertIn('class="reveal"', help_html)
-        for key in ("help_eye", "help_h2hi", "help_lead", "help1_h", "help7_p"):
+        for key in ("help_eye", "help_h2hi", "help_lead", "help1_h", "help7_p", "re_p_sb"):
             self.assertIn('data-edit="%s"' % key, help_html)
-
-        fb_titles = re.findall(r"<h3[^>]*>(.*?)</h3>", fb_html)
-        self.assertEqual(fb_titles, [
+        for old_heading in (
             "Pinned post",
             "Featured comments and links",
-            "Stories",
             "Weekly Meta achievements and challenges",
-            "Recommended feed",
-            "Profile optimization",
             "Business page optimization",
-            "Organic reach in local groups",
-        ])
-        fb_lines = re.findall(r"<p[^>]*>(.*?)</p>", fb_html)
-        self.assertEqual(len(fb_lines), 9)
-        for line in fb_lines[1:]:
-            self.assertEqual(line.count("."), 1, line)
-        self.assertIn('data-edit="fb1_p"', fb_html)
-        self.assertIn('data-edit="fb8_h"', fb_html)
+        ):
+            self.assertNotIn(">%s<" % old_heading, help_html)
 
         how_titles = re.findall(r"<h3[^>]*>(.*?)</h3>", how_html)
         self.assertEqual(how_titles, [
@@ -874,21 +852,20 @@ class PublicSiteTests(unittest.TestCase):
             "Plan",
             "Do it your way",
             "Check in",
-            "Done for you",
-            "Done with you",
-            "Learn with me",
         ])
         self.assertIn('data-edit="step3_p">I do it for you. We do it together.</p>', how_html)
         self.assertIn("We look at what got done and pick what's next.", how_html)
         self.assertNotIn("Monthly recap", how_html)
         self.assertNotIn("or I teach you how. You choose", how_html)
-        self.assertIn("No two clients are the same.", how_html)
-        self.assertIn("Join the free community", how_html)
+        self.assertNotIn("Done for you", how_html)
         self.assertIn('data-edit="step1_h"', how_html)
-        self.assertIn('data-edit="way3_p"', how_html)
         self.assertIn('class="work-steps"', how_html)
+        pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
+        self.assertIn("Done for you, done with you, or I teach you how.", pricing)
+        self.assertIn("No two clients are the same.", pricing)
+        self.assertEqual(pricing.count('href="/book?type=audit"'), 1)
 
-        blob = help_html + fb_html + how_html
+        blob = help_html + how_html
         for banned in (
             "\u2014",
             "\u2013",
@@ -971,26 +948,26 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn('href="#help"', cta)
         self.assertIn("What I help with", cta)
         self.assertNotIn("ticket queue", home)
-        offer = home.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
-        self.assertNotIn('data-edit="pay_sub_v8"', offer)
+        self.assertIn('data-live-check="home-hero-see-ai-agents"', cta)
+        self.assertEqual(home.count('class="btn btn-primary" href="/starter-prompts"'), 1)
+        self.assertNotIn('id="ai-employee"', home)
+        self.assertNotIn('data-edit="pay_sub_v8"', home)
         long_note = (
             "Your agent runs on your own Grok Bot subscription (usually about $30 a month), "
             "separate from this one-time setup fee. Already have one? Great. Not sure what you need? "
             "We'll sort it out on the call."
         )
         short = "Plus your own Grok Bot subscription, usually about $30 a month."
-        self.assertEqual(offer.count(long_note), 0)
         self.assertEqual(home.count(long_note), 0)
         self.assertEqual(home.count(short), 0)
         for key in ("re_pay_note_v9", "jeff_pay_note_v9", "final_pay_note_v9"):
             self.assertNotIn('data-edit="%s"' % key, home)
-        # The homepage offer spot is the packs link. The $149 checkout button is not on this page.
+        # The hero links to the agents page. The $149 checkout button is not on this page.
         self.assertEqual(home.count('href="https://buy.stripe.com'), 0)
-        self.assertIn('href="/starter-prompts"', offer)
-        for sec in ('id="real-estate"', 'id="jeff"'):
-            block = home.split(sec, 1)[1].split("</section>", 1)[0]
-            self.assertNotIn("buy.stripe.com", block)
-            self.assertIn("Book a free Growth Audit", block)
+        jeff = home.split('id="jeff"', 1)[1].split("</section>", 1)[0]
+        self.assertNotIn("buy.stripe.com", jeff)
+        self.assertNotIn("/book?type=audit", jeff)
+        self.assertNotIn('id="real-estate"', home)
 
     def test_design_page_has_free_quote_not_149(self):
         """The web design form offers a free quote; the $149 agent setup lives elsewhere."""
@@ -1086,20 +1063,22 @@ class RealResultsTests(unittest.TestCase):
         shown = re.sub(r"<!--.*?-->", "", home, flags=re.S)
         self.assertNotIn('id="real-results"', shown)
         self.assertNotIn(">Top 3<", shown)
-        spot = shown.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
-        self.assertEqual(home.count('data-live-check="home-packs-link-no-results"'), 1)
-        self.assertIn('data-live-check="home-packs-link-no-results"', spot)
-        self.assertIn('href="/starter-prompts">See the AI agents</a>', spot)
+        self.assertNotIn('id="ai-employee"', shown)
+        hero = shown.split('id="top"', 1)[1].split("</header>", 1)[0]
+        self.assertEqual(home.count('data-live-check="home-hero-see-ai-agents"'), 1)
+        self.assertIn('data-live-check="home-hero-see-ai-agents"', hero)
         self.assertIn(
-            "If you want to run some of this yourself, these are ready-made agents you run in your own AI account. Grok bots are the recommended place to run them.",
-            spot,
+            'href="/starter-prompts" data-live-check="home-hero-see-ai-agents">See the AI agents</a>',
+            hero,
         )
-        self.assertEqual(home.count('data-live-check="home-grok-packs-order-sp-layout"'), 1)
-        self.assertNotIn("Your first AI agent, set up with you on a call.", spot)
-        self.assertNotIn("$149", spot)
-        self.assertNotIn("buy.stripe.com", spot)
-        self.assertNotIn("\u2014", spot)
-        self.assertNotIn("\u2013", spot)
+        self.assertEqual(home.count('data-live-check="home-tighten-2026-11-29"'), 1)
+        self.assertNotIn('data-live-check="home-packs-link-no-results"', home)
+        self.assertNotIn('data-live-check="home-grok-packs-order-sp-layout"', home)
+        self.assertNotIn("Your first AI agent, set up with you on a call.", hero)
+        self.assertNotIn("$149", hero)
+        self.assertNotIn("buy.stripe.com", hero)
+        self.assertNotIn("\u2014", hero)
+        self.assertNotIn("\u2013", hero)
 
     def test_home_followups_removed_blocks(self):
         html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "index.html"), encoding="utf-8").read()
@@ -1191,7 +1170,7 @@ class AuditFixesTests(unittest.TestCase):
 
     def test_home_audit_copy(self):
         home = self.client.get("/").get_data(as_text=True)
-        self.assertEqual(home.count("Start with a free Growth Audit"), 3)
+        self.assertEqual(home.count("Start with a free Growth Audit"), 1)
         self.assertIn('<a href="#jeff"><span data-edit="jeff_cta2">More about me', home)
         self.assertNotIn("professional dashboard", home)
         self.assertNotIn("MacRandle Acres community", home)

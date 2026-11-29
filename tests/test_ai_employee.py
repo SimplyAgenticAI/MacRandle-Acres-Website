@@ -220,7 +220,7 @@ class AiEmployeeTests(unittest.TestCase):
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn("Lucid Marketing, by MacRandle Acres | Remove Friction. Accelerate Growth.", home)
         self.assertIn('content="summary_large_image"', home)
-        hero = home.split('id="top"', 1)[1].split('id="voice"', 1)[0]
+        hero = home.split('id="top"', 1)[1].split("</header>", 1)[0]
         eyebrow = re.search(r'data-edit="hero_eyebrow">([^<]*)</span>', hero)
         self.assertIsNotNone(eyebrow)
         self.assertEqual(eyebrow.group(1), "Growth Partner")
@@ -235,37 +235,31 @@ class AiEmployeeTests(unittest.TestCase):
         nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
         self.assertNotIn("Real estate", nav)
         self.assertNotIn("real estate", nav.lower())
-        re_section = home.split('id="real-estate"', 1)[1].split("MEET JEFF", 1)[0]
-        self.assertIn("Real estate", re_section)
+        help = home.split('id="help"', 1)[1].split('id="how-i-work"', 1)[0]
+        self.assertIn("real estate", help)
         self.assertIn(
             "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
-            re_section,
+            help,
         )
-        self.assertNotIn("more profitable", re_section)
-        self.assertNotIn("\u2014", re_section)
+        self.assertNotIn("more profitable", help)
+        self.assertNotIn("\u2014", help)
+        self.assertNotIn('id="real-estate"', home)
         self.assertIn("That's Lucid Marketing, by MacRandle Acres.", home)
-        self.assertIn("Clear marketing. You always know what I did and why.", home)
-        section = home.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
-        self.assertLess(home.index('id="ai-employee"'), home.index('id="websites"'))
-        self.assertIn("Ready-to-Run AI Agents", section)
-        self.assertIn('href="/starter-prompts"', section)
-        self.assertIn("See the AI agents", section)
+        self.assertNotIn("Clear marketing. You always know what I did and why.", home)
+        self.assertNotIn('id="ai-employee"', home)
+        self.assertLess(home.index('id="help"'), home.index('id="websites"'))
         self.assertIn(
-            "If you want to run some of this yourself, these are ready-made agents you run in your own AI account. Grok bots are the recommended place to run them.",
-            section,
+            'href="/starter-prompts" data-live-check="home-hero-see-ai-agents">See the AI agents</a>',
+            home,
         )
-        self.assertEqual(home.count('data-live-check="home-grok-packs-order-sp-layout"'), 1)
-        self.assertNotIn("Your first AI agent, set up with you on a call.", section)
-        self.assertNotIn("$149", section)
-        self.assertNotIn("one-hour", section)
-        self.assertNotIn("$200", section)
-        self.assertNotIn("Book a Lucid Marketing call", section)
-        self.assertNotIn("$497", section)
-        self.assertNotIn("$97/mo", section)
-        self.assertNotIn("$1,997", section)
-        self.assertNotIn("\u2014", section)
-        self.assertNotIn("ChatGPT", section)
-        self.assertNotIn("OpenAI", section)
+        self.assertEqual(home.count('data-live-check="home-hero-see-ai-agents"'), 1)
+        self.assertNotIn('data-live-check="home-grok-packs-order-sp-layout"', home)
+        self.assertNotIn("one-hour", home)
+        self.assertNotIn("$200", home)
+        self.assertNotIn("$497", home)
+        self.assertNotIn("$97/mo", home)
+        self.assertNotIn("ChatGPT", home)
+        self.assertNotIn("OpenAI", home)
         self.assertIn("https://www.linkedin.com/in/jeff-randle-042a23196/", home)
         self.assertIn("https://www.facebook.com/TheLucidMage", home)
         self.assertIn("Lucid Marketing, by MacRandle Acres.", home)
@@ -433,19 +427,24 @@ class AiEmployeeTests(unittest.TestCase):
         nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
         self.assertNotIn("Set up your AI agent, $149", nav)
         self.assertNotIn("buy.stripe.com", nav)
-        self.assertIn('href="#ai-employee">AI Employee', nav)
+        self.assertNotIn("AI Employee", nav)
+        self.assertIn('href="/starter-prompts#sp-prompt-packs">AI Agents</a>', nav)
+        self.assertEqual(nav.count(">AI Agents<"), 1)
         self.assertIn('href="/book?type=audit"', nav)
         self.assertNotIn("Book a Growth Audit", nav)
         self.assertNotIn("Lucid Marketing call", nav)
-        offer = home.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
-        self.assertLess(home.index('id="top"'), home.index('id="ai-employee"'))
-        self.assertLess(home.index('id="lucid"'), home.index('id="ai-employee"'))
-        self.assertLess(home.index('id="how-i-work"'), home.index('id="ai-employee"'))
-        self.assertLess(home.index('id="ai-employee"'), home.index('id="promise"'))
-        self.assertLess(home.index('id="ai-employee"'), home.index('id="websites"'))
-        self.assertLess(home.index('id="websites"'), home.index('id="offer-faq"'))
-        self.assertIn('href="/starter-prompts">See the AI agents</a>', offer)
-        self.assertNotIn("buy.stripe.com", offer)
+        self.assertNotIn('id="ai-employee"', home)
+        self.assertNotIn('id="lucid"', home)
+        self.assertNotIn('id="promise"', home)
+        self.assertLess(home.index('id="top"'), home.index('id="help"'))
+        self.assertLess(home.index('id="how-i-work"'), home.index('id="pricing"'))
+        self.assertLess(home.index('id="jeff"'), home.index('id="websites"'))
+        self.assertLess(home.index('id="websites"'), home.index('class="final"'))
+        self.assertIn(
+            'href="/starter-prompts" data-live-check="home-hero-see-ai-agents">See the AI agents</a>',
+            home,
+        )
+        self.assertNotIn("buy.stripe.com", home.split("<footer>", 1)[0].split('id="top"', 1)[1])
         privacy = self.client.get("/privacy").get_data(as_text=True)
         self.assertNotIn("Growth Audit form", privacy)
         self.assertIn("join the email list", privacy)
@@ -462,14 +461,14 @@ class AiEmployeeTests(unittest.TestCase):
         )
         stripe = 'href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"'
         home = self.client.get("/").get_data(as_text=True)
-        offer = home.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
-        self.assertNotIn(stripe, offer)
-        self.assertNotIn("Pay $149", offer)
-        self.assertNotIn(note, offer)
-        self.assertNotIn("Your first AI agent, set up with you on a call.", offer)
-        self.assertIn('href="/starter-prompts"', offer)
+        self.assertNotIn('id="ai-employee"', home)
+        self.assertNotIn(stripe, home)
+        self.assertNotIn("Pay $149", home)
+        self.assertNotIn(note, home)
+        self.assertNotIn("Your first AI agent, set up with you on a call.", home)
+        self.assertIn('href="/starter-prompts"', home)
         self.assertIn("pay_149_click", home)
-        self.assertNotIn("\u2014", offer)
+        self.assertNotIn("\u2014", home)
         hub = self.client.get("/hub").get_data(as_text=True)
         card = hub.split("aiemp_h3_149", 1)[1].split("saai_eyebrow_lm", 1)[0]
         self.assertLess(card.index(stripe), card.index(note))
