@@ -317,7 +317,15 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('data-copy-for="sp_12_text"', safety)
         self.assertLess(html.index("Refresh My Titles and Thumbnails"), html.index('id="safety"'))
         self.assertLess(html.index('id="safety"'), html.index("Make Your Bots Cheaper to Run"))
-        self.assertEqual(html.count("Grok"), html.count("Grok Bot"))
+        outside_builder = re.sub(
+            r'<section\b[^>]*\bid="sp-prompt-builder"[^>]*>.*?</section>',
+            "",
+            html,
+            count=1,
+            flags=re.S,
+        )
+        self.assertNotIn('id="sp-prompt-builder"', outside_builder)
+        self.assertEqual(outside_builder.count("Grok"), outside_builder.count("Grok Bot"))
         self.assertEqual(len(re.findall(r'data-copy-for="sp_\d+_text"', html)), 12)
         self.assertIn('data-edit="sp_01_text"', html)
         self.assertIn('data-edit="sp_10_text"', html)
@@ -369,6 +377,74 @@ class PublicSiteTests(unittest.TestCase):
 
         design = self.client.get("/design").get_data(as_text=True)
         self.assertIn('href="/starter-prompts"', design)
+
+    def test_starter_prompt_builder(self):
+        html = self.client.get("/starter-prompts").get_data(as_text=True)
+        self.assertEqual(html.count('data-live-check="sp-build-your-first-grok-prompt"'), 1)
+        self.assertLess(html.index('id="cheaper"'), html.index('id="sp-prompt-builder"'))
+        self.assertLess(html.index('id="sp-prompt-builder"'), html.index('id="sp-cta"'))
+        section = html.split('id="sp-prompt-builder"', 1)[1].split('id="sp-cta"', 1)[0]
+        self.assertIn("Build your first Grok prompt", section)
+        self.assertIn(
+            "Fill in the three fields. This page writes a Grok system prompt "
+            "and a short setup list you can copy. It updates as you type.",
+            section,
+        )
+        self.assertIn(
+            "This writes a starting prompt. It does not create the bot, set it up, or connect any accounts.",
+            section,
+        )
+        for field_id, label, placeholder in (
+            ("sp-build-does", "What does it do?", "Answer questions about my services"),
+            ("sp-build-who", "Who is it for?", "New visitors on my website"),
+            ("sp-build-access", "What can it access?", "My public website and the notes I paste in"),
+        ):
+            tag = re.search(r'<textarea\b[^>]*\bid="%s"[^>]*>' % field_id, section)
+            self.assertIsNotNone(tag, field_id)
+            self.assertIn("required", tag.group(0))
+            self.assertIn('placeholder="%s"' % placeholder, tag.group(0))
+            self.assertIn(label, section)
+        self.assertIn('data-copy-for="sp-built-system"', section)
+        self.assertIn('data-copy-for="sp-built-setup"', section)
+        self.assertEqual(len(re.findall(r'data-copy-for="sp-built-(?:system|setup)"', section)), 2)
+        self.assertIn('id="sp-built-system"', section)
+        self.assertIn('id="sp-built-setup"', section)
+        self.assertIn("data-copy-raw", section)
+        self.assertIn("function copyText", html)
+        self.assertIn("function fallbackCopy", html)
+        self.assertIn('id="copyStatus"', html)
+        self.assertIn("getElementById(key)", html)
+        self.assertIn("1. Open Grok.", section)
+        self.assertIn("2. Paste the system prompt into Grok.", section)
+        self.assertIn("3. Try it on one real task.", section)
+        self.assertIn("4. Adjust whatever is off.", section)
+        self.assertIn("You are a helper. This is your job.", section)
+        self.assertIn(
+            "Do not invent access, accounts, or results.",
+            section,
+        )
+        for banned in (
+            "$149",
+            "buy.stripe.com",
+            "/ai-employee",
+            "/api/",
+            "Most people",
+            "Some people",
+            "There are certain",
+            "A lot of people",
+            "stop the scroll",
+            "\u2014",
+            "\u2013",
+        ):
+            self.assertNotIn(banned, section, banned)
+        self.assertIn('id="sp-cta"', html)
+        cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("Want help setting up your first AI agent?", cta)
+        self.assertIn("Pay $149 and get started", cta)
+        self.assertIn("Book a Lucid Marketing call", cta)
+        self.assertIn('href="/book?type=agent"', cta)
+        self.assertIn('href="/book?type=audit"', cta)
+        self.assertIn("pay-149", cta)
 
     def test_homepage_and_scorecards_only_claim_meta_metrics(self):
         """Removed call, conversation, nurture, and appointment metrics stay out.
