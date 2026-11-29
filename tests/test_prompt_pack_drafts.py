@@ -121,9 +121,9 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
         self.assertIn('href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one</a>', packs)
         self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>', packs)
-        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any two</a>', packs)
-        self.assertLess(packs.index(">Get one</a>"), packs.index(">Get any two</a>"))
-        self.assertLess(packs.index(">Get any two</a>"), packs.index(">Ready-to-Run AI Agents</a>"))
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three</a>', packs)
+        self.assertLess(packs.index(">Get one</a>"), packs.index(">Get any three</a>"))
+        self.assertLess(packs.index(">Get any three</a>"), packs.index(">Ready-to-Run AI Agents</a>"))
         self.assertEqual(html.count('data-live-check="agent-one-29-2026-11-29"'), 1)
         self.assertIn("On this page. No download file yet.", packs)
         self.assertIn(">Get the free starter pack</a>", packs)
@@ -134,14 +134,17 @@ class PromptPackDraftTests(unittest.TestCase):
             packs,
         )
         self.assertIn(
-            "Choose any two of the ten listed. "
+            "Choose any three of the ten listed. "
             "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
+        self.assertIn('id="sp-packs-each-title">Any three, $49</h2>', packs)
+        self.assertNotIn("Any two", packs)
+        self.assertNotIn("Get any two", packs)
         self.assertIn("Ready-to-Run AI Agents, $99", packs)
         self.assertLess(packs.index("Starter pack, free"), packs.index("One agent, $29"))
-        self.assertLess(packs.index("One agent, $29"), packs.index("Any two, $49"))
-        self.assertLess(packs.index("Any two, $49"), packs.index('id="sp-packs-bundle-title"'))
+        self.assertLess(packs.index("One agent, $29"), packs.index("Any three, $49"))
+        self.assertLess(packs.index("Any three, $49"), packs.index('id="sp-packs-bundle-title"'))
         self.assertNotIn('<ul class="pack-list">', packs.split('id="sp-packs-bundle-title"', 1)[0])
         ninety_nine = packs.split('id="sp-packs-bundle-title"', 1)[1].split('id="sp-packs-each-title"', 1)[0]
         self.assertIn('<ul class="pack-list">', ninety_nine)
