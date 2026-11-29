@@ -250,6 +250,11 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertIn("Prompt packs", section)
         self.assertIn('href="/starter-prompts"', section)
         self.assertIn("See the prompt packs", section)
+        self.assertIn(
+            "If you want to run some of this yourself, these are ready-made prompt packs you run in your own AI account. Grok bots are the recommended place to run them.",
+            section,
+        )
+        self.assertEqual(home.count('data-live-check="home-grok-packs-order-sp-layout"'), 1)
         self.assertNotIn("Your first AI agent, set up with you on a call.", section)
         self.assertNotIn("$149", section)
         self.assertNotIn("one-hour", section)
@@ -434,7 +439,9 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertNotIn("Lucid Marketing call", nav)
         offer = home.split('id="ai-employee"', 1)[1].split("</section>", 1)[0]
         self.assertLess(home.index('id="top"'), home.index('id="ai-employee"'))
-        self.assertLess(home.index('id="ai-employee"'), home.index('id="lucid"'))
+        self.assertLess(home.index('id="lucid"'), home.index('id="ai-employee"'))
+        self.assertLess(home.index('id="how-i-work"'), home.index('id="ai-employee"'))
+        self.assertLess(home.index('id="ai-employee"'), home.index('id="promise"'))
         self.assertLess(home.index('id="ai-employee"'), home.index('id="websites"'))
         self.assertLess(home.index('id="websites"'), home.index('id="offer-faq"'))
         self.assertIn('href="/starter-prompts">See the prompt packs</a>', offer)

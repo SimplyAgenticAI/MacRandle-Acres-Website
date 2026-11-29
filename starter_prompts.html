@@ -121,6 +121,8 @@ section.builder{padding:36px 0 28px}
 .packs .intro{color:var(--ink2);font-size:17px;margin:0 0 16px}
 .packs .pack-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
 .packs .pack-soon{margin:0;color:var(--ink3);font-size:13.5px;font-weight:600}
+.pack-quiet{margin:14px 0 0;font-size:14px;color:var(--ink2);line-height:1.5}
+.pack-quiet a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .packs .btn{white-space:normal;text-align:center}
 .packs .btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
 .packs .btn:disabled:hover{transform:none;box-shadow:none}
@@ -203,7 +205,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
   </div>
   <a class="nav-packs" href="#sp-prompt-packs">Prompt Packs</a>
   <a class="nav-audit" href="/book?type=audit" style="margin-right:12px;font-weight:700">Free Growth Audit</a>
-  <a class="btn btn-gold nav-cta pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener"><span data-edit="sp_nav_pay_v6">Pay $149 and get started</span></a>
+  <a class="btn btn-gold nav-cta" href="#sp-packs-bundle-title">All 10 packs, $99</a>
  </div>
 </nav>
 
@@ -468,8 +470,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
    </div>
   </article>
   <div data-live-check="sp-prompt-packs-two-of-ten">
-  <div class="sec-head"><h2 id="sp-packs-each-title">Two packs, $49</h2></div>
-  <p class="intro">Choose any two of these ten downloadable prompt packs. You run them in your own AI account. This is not the $149 setup call.</p>
+  <div class="sec-head"><h2 id="sp-packs-bundle-title">All 10 packs, $99</h2></div>
   <ul class="pack-list">
    <li>Gmail Manager Prompt Pack</li>
    <li>LinkedIn Manager Prompt Pack</li>
@@ -482,15 +483,17 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
    <li>GoHighLevel Manager Prompt Pack</li>
    <li>Google Business Manager Prompt Pack</li>
   </ul>
+  <p class="intro">All ten downloadable prompt packs. You run them in your own AI account.</p>
+  <div class="pack-actions">
+   <button class="btn btn-gold" type="button" disabled aria-describedby="sp-all-soon">All 10 packs, $99</button>
+   <p class="pack-soon" id="sp-all-soon">Checkout is not linked yet.</p>
+  </div>
+  <p class="pack-quiet">Still want help setting it up? <a class="pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener">Pay $149 and get started</a></p>
+  <div class="sec-head"><h2 id="sp-packs-each-title">Two packs, $49</h2></div>
+  <p class="intro">Choose any two of these ten downloadable prompt packs. You run them in your own AI account. This is not the $149 setup call.</p>
   <div class="pack-actions">
    <button class="btn btn-gold" type="button" disabled aria-describedby="sp-two-soon">Get two packs, $49</button>
    <p class="pack-soon" id="sp-two-soon">Checkout is not linked yet.</p>
-  </div>
-  <div class="sec-head"><h2 id="sp-packs-bundle-title">All ten packs, $99</h2></div>
-  <p class="intro">All ten downloadable prompt packs listed above. You run them in your own AI account. This is not the $149 setup call.</p>
-  <div class="pack-actions">
-   <button class="btn btn-gold" type="button" disabled aria-describedby="sp-all-soon">Get all ten packs, $99</button>
-   <p class="pack-soon" id="sp-all-soon">Checkout is not linked yet.</p>
   </div>
   </div>
  </div>
