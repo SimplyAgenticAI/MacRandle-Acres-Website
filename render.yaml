@@ -13,3 +13,9 @@ services:
         generateValue: true    # Render creates a stable random value
       - key: ADMIN_PASSWORD    # the password to reach edit mode
         sync: false            # set this yourself in the Render dashboard (kept secret)
+      - key: STRIPE_SECRET_KEY # live secret for prompt pack delivery
+        sync: false            # set this yourself in the Render dashboard (kept secret)
+      - key: STRIPE_PRICE_ID_49
+        sync: false
+      - key: STRIPE_PRICE_ID_99
+        sync: false
