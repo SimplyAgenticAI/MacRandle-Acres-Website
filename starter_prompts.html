@@ -99,12 +99,14 @@ section{padding:28px 0}
 .builder textarea{width:100%;max-width:100%;min-width:0;display:block;font:inherit;font-size:16px;line-height:1.5;color:var(--ink);background:var(--cream);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;resize:vertical;overflow-wrap:anywhere}
 .builder textarea::placeholder{color:var(--ink3)}
 .builder textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
-.builder .outputs{margin-top:16px;min-width:0}
+.builder .outputs{margin-top:16px;min-width:0;display:grid;gap:16px}
+.builder .outputs[hidden]{display:none}
+.builder .build-actions{display:flex;flex-wrap:wrap;margin-top:4px}
 .builder .prompt{min-width:0;max-width:100%}
 .builder .prompt-top{min-width:0}
 .builder .prompt-top h3{overflow-wrap:anywhere}
 .builder .build-out{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-family:inherit;font-size:15.5px;line-height:1.55;color:var(--ink2);background:var(--cream);border-radius:12px;padding:14px 16px;margin:0;max-width:100%;min-width:0}
-.builder .build-out.is-empty{color:var(--ink3);font-style:italic}
+section.builder{padding:36px 0 28px}
 .final{padding:36px 0 20px}
 .final-box{border-radius:24px;padding:48px 28px;text-align:center;background:linear-gradient(160deg,#26543f,#1a3b2d);color:var(--cream);box-shadow:var(--shadow)}
 .final h2{color:var(--cream);font-size:clamp(28px,4.4vw,40px);font-weight:600;max-width:640px;margin:0 auto 22px}
@@ -358,76 +360,75 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
  </div>
 </section>
 
-<section class="builder" id="sp-prompt-builder" data-live-check="sp-build-your-first-grok-prompt" aria-labelledby="sp-build-title">
+<section class="builder" id="sp-prompt-builder" data-live-check="sp-one-box-grok-prompt" aria-labelledby="sp-build-title">
  <div class="wrap">
   <div class="sec-head"><h2 id="sp-build-title" data-edit="sp_build_h">Build your first Grok prompt</h2></div>
-  <p class="intro" data-edit="sp_build_intro">Fill in the three fields. This page writes a Grok system prompt and a short setup list you can copy. It updates as you type.</p>
+  <p class="intro" data-edit="sp_build_intro">Describe what you want done. This page wraps it in a Grok system prompt and a short setup list you can copy.</p>
   <p class="build-note" data-edit="sp_build_note">This writes a starting prompt. It does not create the bot, set it up, or connect any accounts.</p>
   <form class="prompt build-form" id="sp-build-form" autocomplete="off">
-   <label class="field" for="sp-build-does">
-    <span data-edit="sp_build_does_label">What does it do?</span>
-    <textarea id="sp-build-does" name="does" required rows="2" placeholder="Answer questions about my services"></textarea>
+   <label class="field" for="sp-build-want">
+    <span data-edit="sp_build_want_label">Describe what you want done</span>
+    <textarea id="sp-build-want" name="want" required rows="4" placeholder="Take answering the same visitor questions off my plate so I can spend that time on calls."></textarea>
    </label>
-   <label class="field" for="sp-build-who">
-    <span data-edit="sp_build_who_label">Who is it for?</span>
-    <textarea id="sp-build-who" name="who" required rows="2" placeholder="New visitors on my website"></textarea>
-   </label>
-   <label class="field" for="sp-build-access">
-    <span data-edit="sp_build_access_label">What can it access?</span>
-    <textarea id="sp-build-access" name="access" required rows="2" placeholder="My public website and the notes I paste in"></textarea>
-   </label>
+   <div class="build-actions">
+    <button class="btn btn-gold" type="submit">Build my prompt</button>
+   </div>
   </form>
-  <div class="prompts outputs">
+  <div class="prompts outputs" id="sp-build-outputs" hidden>
    <article class="prompt">
     <div class="prompt-top">
      <h3 data-edit="sp_build_prompt_h">Grok system prompt</h3>
      <button class="btn btn-gold copy-btn" type="button" data-copy-for="sp-built-system">Copy</button>
     </div>
-    <div id="sp-built-system" class="build-out is-empty" data-copy-raw data-ready="0">Fill in all three fields. Your system prompt will show up here.</div>
+    <div id="sp-built-system" class="build-out" data-copy-raw data-ready="0"></div>
    </article>
    <article class="prompt">
     <div class="prompt-top">
      <h3 data-edit="sp_build_setup_h">Setup</h3>
      <button class="btn btn-gold copy-btn" type="button" data-copy-for="sp-built-setup">Copy</button>
     </div>
-    <div id="sp-built-setup" class="build-out is-empty" data-copy-raw data-ready="0">Fill in all three fields. Your setup list will show up here.</div>
+    <div id="sp-built-setup" class="build-out" data-copy-raw data-ready="0"></div>
    </article>
   </div>
  </div>
  <script>
  (function(){
-  var does = document.getElementById('sp-build-does');
-  var who = document.getElementById('sp-build-who');
-  var access = document.getElementById('sp-build-access');
+  var want = document.getElementById('sp-build-want');
   var system = document.getElementById('sp-built-system');
   var setup = document.getElementById('sp-built-setup');
+  var outputs = document.getElementById('sp-build-outputs');
   var form = document.getElementById('sp-build-form');
-  if (!does || !who || !access || !system || !setup) return;
-  var systemWait = 'Fill in all three fields. Your system prompt will show up here.';
-  var setupWait = 'Fill in all three fields. Your setup list will show up here.';
-  function clean(el){ return (el.value || '').replace(/^\s+|\s+$/g, ''); }
-  function render(){
-   var job = clean(does), audience = clean(who), tools = clean(access);
-   if (!job || !audience || !tools) {
-    system.textContent = systemWait;
-    setup.textContent = setupWait;
-    system.setAttribute('data-ready', '0');
-    setup.setAttribute('data-ready', '0');
-    system.classList.add('is-empty');
-    setup.classList.add('is-empty');
-    return;
-   }
-   system.textContent = 'You are a helper. This is your job.\n\nWhat you do: ' + job + '\n\nWho you help: ' + audience + '\n\nWhat you can use: ' + tools + '\n\nStay inside that job. Use only what is listed above. If you do not have something you need, say so. Do not invent access, accounts, or results. Ask before you send a message, change a file, or spend money.';
-   setup.textContent = '1. Open Grok.\n2. Paste the system prompt into Grok.\n3. Try it on one real task.\n4. Adjust whatever is off.';
+  if (!want || !system || !setup || !outputs || !form) return;
+  var setupText = '1. Open Grok.\n2. Paste the system prompt into Grok.\n3. Try it on one real task.\n4. Adjust whatever is off.';
+  function clean(value){ return (value || '').replace(/\r\n/g, '\n').replace(/^\s+|\s+$/g, ''); }
+  function fit(){
+   want.style.height = 'auto';
+   want.style.height = want.scrollHeight + 'px';
+  }
+  want.addEventListener('input', fit);
+  window.addEventListener('resize', fit);
+  function hide(){
+   system.textContent = '';
+   setup.textContent = '';
+   system.setAttribute('data-ready', '0');
+   setup.setAttribute('data-ready', '0');
+   outputs.hidden = true;
+  }
+  function show(job){
+   system.textContent = 'You are my working assistant. Your job is the work below. Do not interview me or ask a list of setup questions. If one thing is truly blocking, name it in a single sentence, then continue with what you have.\n\nWhat I want done:\n' + job + '\n\nHow to work:\nStay on that job.\nTurn it into a result I can use, not a plan or a quiz.\nUse only what I wrote here and what I paste in later. If you do not have a fact, say so. Do not invent access, accounts, clients, stats, or results.\nAsk before you send a message, change a file, log into anything, or spend money.\n\nRestate the job in one sentence, then do it.';
+   setup.textContent = setupText;
    system.setAttribute('data-ready', '1');
    setup.setAttribute('data-ready', '1');
-   system.classList.remove('is-empty');
-   setup.classList.remove('is-empty');
+   outputs.hidden = false;
+   if (outputs.scrollIntoView) outputs.scrollIntoView({block:'nearest'});
   }
-  function watch(el){ el.addEventListener('input', render); el.addEventListener('change', render); }
-  watch(does); watch(who); watch(access);
-  if (form) form.addEventListener('submit', function(e){ e.preventDefault(); render(); });
-  render();
+  form.addEventListener('submit', function(e){
+   e.preventDefault();
+   var job = clean(want.value);
+   if (!job) { hide(); fit(); return; }
+   show(job);
+   fit();
+  });
  })();
  </script>
 </section>
@@ -514,10 +515,7 @@ document.getElementById('yr').textContent = new Date().getFullYear();
   var el = document.getElementById(key) || document.querySelector('[data-edit="' + key + '"]');
   if (!el) return;
   if (el.getAttribute('data-ready') === '0') {
-   if (status) status.textContent = 'Fill in all three fields first.';
-   label(btn, 'Fill in the fields');
-   clearTimeout(btn._t);
-   btn._t = setTimeout(function(){ label(btn, 'Copy'); if (status) status.textContent = ''; }, 1600);
+   if (status) status.textContent = 'Describe what you want done first.';
    return;
   }
   var text = el.hasAttribute('data-copy-raw')
