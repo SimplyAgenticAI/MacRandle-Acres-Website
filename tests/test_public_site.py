@@ -349,13 +349,68 @@ class PublicSiteTests(unittest.TestCase):
         self.assertLess(html.index("Refresh My Titles and Thumbnails"), html.index("Make Your Bots Cheaper to Run"))
         self.assertIn(">Copy</button>", html)
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
-        self.assertIn("Want help setting up your first AI agent?", cta)
+        self.assertIn("Grab a ready-made prompt pack", cta)
+        self.assertIn(
+            "These are the agent recipes I actually use. Copy one in, and it runs in your own AI account. "
+            "Want me to set it up with you instead? That's still the $149 call.",
+            cta,
+        )
+        self.assertIn("Still want help setting it up?", cta)
         self.assertIn("Pay $149 and get started", cta)
+        self.assertEqual(cta.count('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"'), 1)
         self.assertIn("Book a Lucid Marketing call", cta)
         self.assertIn('href="/book?type=agent"', cta)
         self.assertIn('href="/book?type=audit"', cta)
+        self.assertNotIn("Want help setting up your first AI agent?", html)
         self.assertNotIn("Grok", cta)
         self.assertNotIn("$497", cta)
+        self.assertEqual(html.count('data-live-check="sp-prompt-packs-draft"'), 1)
+        self.assertLess(html.index('id="sp-prompt-builder"'), html.index('id="sp-prompt-packs"'))
+        self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="sp-cta"'))
+        packs = html.split('id="sp-prompt-packs"', 1)[1].split('id="sp-cta"', 1)[0]
+        self.assertIn("Starter pack, free", packs)
+        self.assertIn(
+            "One agent to start with. A weekday Gmail summary that drafts replies and never sends them.",
+            packs,
+        )
+        self.assertIn('href="#sp-free-starter"', packs)
+        self.assertIn(">Get the free starter pack</a>", packs)
+        self.assertIn("No download file yet.", packs)
+        self.assertIn("Individual agents, $49 each", packs)
+        self.assertIn(
+            "Each one is the full recipe: system prompt, setup steps, example uses, and the rules it won't cross.",
+            packs,
+        )
+        self.assertIn(
+            "Gmail Manager. Weekday inbox summary, who's waiting on you, lead replies at the top, drafts only.",
+            packs,
+        )
+        self.assertIn(
+            "LinkedIn Manager. Three days a week. Genuine comments and one short post draft. "
+            "Nothing publishes without your yes. Stops if LinkedIn shows a warning.",
+            packs,
+        )
+        self.assertEqual(packs.count(">Get this pack, $49</button>"), 2)
+        self.assertIn("Full bundle, $99", packs)
+        self.assertIn(
+            "Gmail Manager, LinkedIn Manager, and additional agent packs, as downloads. "
+            "This is not the setup call.",
+            packs,
+        )
+        self.assertNotIn("Skool Manager", packs)
+        self.assertNotIn("YouTube Manager", packs)
+        self.assertIn(">Get the full bundle, $99</button>", packs)
+        self.assertEqual(packs.count("Checkout is not linked yet."), 3)
+        self.assertNotIn("buy.stripe.com", packs)
+        self.assertNotIn("stripe.com", packs)
+        self.assertEqual(
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get this pack, \$49</button>", packs)),
+            2,
+        )
+        self.assertEqual(
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get the full bundle, \$99</button>", packs)),
+            1,
+        )
         self.assertNotIn("\u2014", html)
         self.assertNotIn("\u2013", html)
         self.assertIn('window.__PAGE__="prompts"', html)
@@ -462,12 +517,14 @@ class PublicSiteTests(unittest.TestCase):
             self.assertNotIn(banned, section, banned)
         self.assertIn('id="sp-cta"', html)
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
-        self.assertIn("Want help setting up your first AI agent?", cta)
+        self.assertIn("Grab a ready-made prompt pack", cta)
         self.assertIn("Pay $149 and get started", cta)
+        self.assertIn('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"', cta)
         self.assertIn("Book a Lucid Marketing call", cta)
         self.assertIn('href="/book?type=agent"', cta)
         self.assertIn('href="/book?type=audit"', cta)
         self.assertIn("pay-149", cta)
+        self.assertNotIn("buy.stripe.com", section)
 
     def test_homepage_and_scorecards_only_claim_meta_metrics(self):
         """Removed call, conversation, nurture, and appointment metrics stay out.
