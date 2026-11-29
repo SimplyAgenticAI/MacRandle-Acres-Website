@@ -1727,9 +1727,13 @@ def book_page():
         html = html.replace(
             '<p id="sub">Pick a time that works.</p>',
             '<p id="sub">30 minutes with Jeff Randle. Pick a time that works.</p>', 1)
+        pay_at = html.find('<div class="pay-offer">')
+        card_at = html.find('<div class="card">')
+        if pay_at != -1 and card_at != -1 and pay_at < card_at:
+            html = html[:pay_at] + html[card_at:]
         html = html.replace(
-            '<p class="audit-link"><a class="audit" href="/book?type=audit">Or book a free Growth Audit</a></p>',
-            "")
+            '<div class="card">',
+            '<div class="card" data-live-check="book-audit-no-149">', 1)
     elif service == "ai-employee":
         html = html.replace(
             "<title>Your first AI agent setup, $149 | Lucid Marketing, by MacRandle Acres</title>",

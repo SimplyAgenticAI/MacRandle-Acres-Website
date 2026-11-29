@@ -466,13 +466,27 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertLess(card.index(stripe), card.index(note))
         self.assertLess(card.index(note), card.index("Book a Lucid Marketing call"))
         self.assertIn("pay_149_click", hub)
-        for path in ("/book", "/book?type=agent"):
+        for path in ("/book", "/book?type=agent", "/book?service=ai-employee"):
             page = self.client.get(path).get_data(as_text=True)
             block = page.split('class="pay-offer"', 1)[1].split("</div>", 1)[0]
             self.assertLess(block.index(stripe), block.index(note), path)
             self.assertLess(block.index(note), block.index("After you pay, book your setup call"), path)
             self.assertNotIn("AI assistant subscription", page, path)
             self.assertIn("pay_149_click", page)
+            self.assertNotIn('data-live-check="book-audit-no-149"', page, path)
+            self.assertIn("Pay $149 and get started", page, path)
+        audit = self.client.get("/book?type=audit").get_data(as_text=True)
+        self.assertEqual(audit.count('data-live-check="book-audit-no-149"'), 1)
+        self.assertNotIn('class="pay-offer"', audit)
+        self.assertNotIn("Pay $149", audit)
+        self.assertNotIn(stripe, audit)
+        self.assertNotIn(note, audit)
+        self.assertIn("<h1>Book a free Growth Audit</h1>", audit)
+        self.assertIn("30 minutes with Jeff Randle. Pick a time that works.", audit)
+        self.assertIn('class="alice"', audit)
+        self.assertIn('id="body"', audit)
+        self.assertIn('id="smsSlot"', audit)
+        self.assertIn("sms-consent", audit)
         for path in ("/thank-you", "/thank-you/"):
             thanks = self.client.get(path)
             self.assertEqual(thanks.status_code, 200, path)
