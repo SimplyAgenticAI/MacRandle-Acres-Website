@@ -60,6 +60,9 @@ a{color:inherit;text-decoration:none}
 .btn-gold{background:var(--grad-gold);color:#3a2a05;box-shadow:0 10px 26px rgba(199,154,59,.32)}
 .btn-gold:hover{box-shadow:0 14px 32px rgba(199,154,59,.42)}
 .nav-cta{padding:9px 18px}
+.nav-packs{font-weight:700;font-size:14px;color:var(--green);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.nav-packs:hover{color:var(--green-d)}
+.nav-packs:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 .hero{text-align:center;padding:72px 0 18px}
 .eyebrow{display:inline-block;font-family:'Inter',system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--green);padding:6px 15px;border:1px solid var(--bd);border-radius:100px;background:rgba(35,79,61,.05);margin-bottom:16px}
 .hero h1{font-size:clamp(36px,6vw,62px);font-weight:600;margin-bottom:12px;color:var(--green)}
@@ -119,6 +122,8 @@ section.builder{padding:36px 0 28px}
 .packs .btn{white-space:normal;text-align:center}
 .packs .btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
 .packs .btn:disabled:hover{transform:none;box-shadow:none}
+.packs .pack-list{list-style:disc;margin:0 0 18px;padding-left:1.25em;display:grid;gap:8px}
+.packs .pack-list li{color:var(--ink);font-size:16.5px;line-height:1.45}
 .final{padding:36px 0 20px}
 .final-box{border-radius:24px;padding:48px 28px;text-align:center;background:linear-gradient(160deg,#26543f,#1a3b2d);color:var(--cream);box-shadow:var(--shadow)}
 .final h2{color:var(--cream);font-size:clamp(28px,4.4vw,40px);font-weight:600;max-width:640px;margin:0 auto 22px}
@@ -173,6 +178,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
  .brand-hub{display:none}
  .brand-main{font-size:15px;white-space:nowrap}
  .nav-cta{padding:8px 10px;font-size:12px}
+ .nav-packs{font-size:13px}
  .prompt-top{flex-wrap:wrap}
  .copy-btn{margin-left:auto}
  .hero{padding:48px 0 8px}
@@ -193,6 +199,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
    <a class="brand-main" href="/"><span class="mark" aria-hidden="true"><span>M</span></span> MacRandle Acres</a>
    <a class="brand-hub" href="/hub">· Jeff Randle ↗</a>
   </div>
+  <a class="nav-packs" href="#sp-prompt-packs">Prompt Packs</a>
   <a class="nav-audit" href="/book?type=audit" style="margin-right:12px;font-weight:700">Free Growth Audit</a>
   <a class="btn btn-gold nav-cta pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener"><span data-edit="sp_nav_pay_v6">Pay $149 and get started</span></a>
  </div>
@@ -449,7 +456,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
 
 <section class="packs" id="sp-prompt-packs" data-live-check="sp-prompt-packs-draft">
  <div class="wrap">
-  <p class="review-link"><a href="/prompt-pack-drafts">Review the prompt pack drafts</a>. These are drafts for review, not a purchase.</p>
+  <p class="review-link"><a href="/prompt-pack-drafts">Prompt pack titles</a>. That page is an owner list of titles. The full recipes are not on that page.</p>
   <div class="sec-head"><h2 id="sp-packs-free-title">Starter pack, free</h2></div>
   <article class="prompt" id="sp-free-starter">
    <p class="prompt-body">One agent to start with. A weekday Gmail summary that drafts replies and never sends them.</p>
@@ -458,32 +465,32 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
     <p class="pack-soon">On this page. No download file yet.</p>
    </div>
   </article>
-  <div class="sec-head"><h2 id="sp-packs-each-title">Individual agents, $49 each</h2></div>
-  <p class="intro">Each one is the full recipe: system prompt, setup steps, example uses, and the rules it won't cross.</p>
-  <div class="prompts">
-   <article class="prompt">
-    <p class="prompt-body">Gmail Manager. Weekday inbox summary, who's waiting on you, lead replies at the top, drafts only.</p>
-    <div class="pack-actions">
-     <button class="btn btn-gold" type="button" disabled aria-describedby="sp-gmail-soon">Get this pack, $49</button>
-     <p class="pack-soon" id="sp-gmail-soon">Checkout is not linked yet.</p>
-    </div>
-   </article>
-   <article class="prompt">
-    <p class="prompt-body">LinkedIn Manager. Three days a week. Genuine comments and one short post draft. Nothing publishes without your yes. Stops if LinkedIn shows a warning.</p>
-    <div class="pack-actions">
-     <button class="btn btn-gold" type="button" disabled aria-describedby="sp-linkedin-soon">Get this pack, $49</button>
-     <p class="pack-soon" id="sp-linkedin-soon">Checkout is not linked yet.</p>
-    </div>
-   </article>
+  <div data-live-check="sp-prompt-packs-two-of-ten">
+  <div class="sec-head"><h2 id="sp-packs-each-title">Two packs, $49</h2></div>
+  <p class="intro">Choose any two of these ten downloadable prompt packs. You run them in your own AI account. This is not the $149 setup call.</p>
+  <ul class="pack-list">
+   <li>Gmail Manager Prompt Pack</li>
+   <li>LinkedIn Manager Prompt Pack</li>
+   <li>TikTok Manager Prompt Pack</li>
+   <li>Meta Manager Prompt Pack</li>
+   <li>YouTube Manager Prompt Pack</li>
+   <li>Skool Manager Prompt Pack</li>
+   <li>Graphics Manager Prompt Pack (GPT Manager)</li>
+   <li>Stripe Manager Prompt Pack</li>
+   <li>GoHighLevel Manager Prompt Pack</li>
+   <li>Google Business Manager Prompt Pack</li>
+  </ul>
+  <div class="pack-actions">
+   <button class="btn btn-gold" type="button" disabled aria-describedby="sp-two-soon">Get two packs, $49</button>
+   <p class="pack-soon" id="sp-two-soon">Checkout is not linked yet.</p>
   </div>
-  <div class="sec-head"><h2 id="sp-packs-bundle-title">Full bundle, $99</h2></div>
-  <article class="prompt">
-   <p class="prompt-body">Gmail Manager, LinkedIn Manager, and additional agent packs, as downloads. This is not the setup call.</p>
-   <div class="pack-actions">
-    <button class="btn btn-gold" type="button" disabled aria-describedby="sp-bundle-soon">Get the full bundle, $99</button>
-    <p class="pack-soon" id="sp-bundle-soon">Checkout is not linked yet.</p>
-   </div>
-  </article>
+  <div class="sec-head"><h2 id="sp-packs-bundle-title">All ten packs, $99</h2></div>
+  <p class="intro">All ten downloadable prompt packs listed above. You run them in your own AI account. This is not the $149 setup call.</p>
+  <div class="pack-actions">
+   <button class="btn btn-gold" type="button" disabled aria-describedby="sp-all-soon">Get all ten packs, $99</button>
+   <p class="pack-soon" id="sp-all-soon">Checkout is not linked yet.</p>
+  </div>
+  </div>
  </div>
 </section>
 

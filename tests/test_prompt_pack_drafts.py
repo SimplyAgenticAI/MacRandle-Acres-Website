@@ -106,30 +106,42 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertIn('id="sp-cta"', html)
         packs = html.split('id="sp-prompt-packs"', 1)[1].split('id="sp-cta"', 1)[0]
         self.assertIn('data-live-check="sp-prompt-packs-draft"', packs)
+        self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
         self.assertIn(
-            '<a href="/prompt-pack-drafts">Review the prompt pack drafts</a>. '
-            "These are drafts for review, not a purchase.",
+            '<a href="/prompt-pack-drafts">Prompt pack titles</a>. '
+            "That page is an owner list of titles. The full recipes are not on that page.",
             packs,
         )
+        review = packs.split('class="review-link"', 1)[1].split("</p>", 1)[0]
+        self.assertNotIn("download", review.lower())
         self.assertNotIn(".md", packs)
         self.assertNotIn("buy.stripe.com", packs)
-        self.assertEqual(packs.count("Checkout is not linked yet."), 3)
+        self.assertNotIn("/prompt-pack-drafts/", packs)
+        self.assertEqual(packs.count("Checkout is not linked yet."), 2)
         self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get this pack, \$49</button>", packs)),
-            2,
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get two packs, \$49</button>", packs)),
+            1,
         )
         self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get the full bundle, \$99</button>", packs)),
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get all ten packs, \$99</button>", packs)),
             1,
         )
         self.assertIn("On this page. No download file yet.", packs)
         self.assertIn(
-            "Gmail Manager, LinkedIn Manager, and additional agent packs, as downloads. "
-            "This is not the setup call.",
+            "Choose any two of these ten downloadable prompt packs. "
+            "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
-        self.assertNotIn("Skool Manager", packs)
-        self.assertNotIn("YouTube Manager", packs)
+        self.assertIn(
+            "All ten downloadable prompt packs listed above. "
+            "You run them in your own AI account. This is not the $149 setup call.",
+            packs,
+        )
+        listed = re.findall(r"<li>(.*?)</li>", packs)
+        self.assertEqual(listed, list(drafts.option_labels()))
+        nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
+        self.assertIn('href="#sp-prompt-packs">Prompt Packs</a>', nav)
+        self.assertNotIn("/prompt-pack-drafts", nav)
 
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
         self.assertEqual(hrefs, [PAY_149, PAY_149])

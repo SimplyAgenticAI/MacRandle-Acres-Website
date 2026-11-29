@@ -376,41 +376,39 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('href="#sp-free-starter"', packs)
         self.assertIn(">Get the free starter pack</a>", packs)
         self.assertIn("No download file yet.", packs)
-        self.assertIn("Individual agents, $49 each", packs)
+        self.assertIn("Two packs, $49", packs)
         self.assertIn(
-            "Each one is the full recipe: system prompt, setup steps, example uses, and the rules it won't cross.",
+            "Choose any two of these ten downloadable prompt packs. "
+            "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
+        self.assertIn("All ten packs, $99", packs)
         self.assertIn(
-            "Gmail Manager. Weekday inbox summary, who's waiting on you, lead replies at the top, drafts only.",
+            "All ten downloadable prompt packs listed above. "
+            "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
-        self.assertIn(
-            "LinkedIn Manager. Three days a week. Genuine comments and one short post draft. "
-            "Nothing publishes without your yes. Stops if LinkedIn shows a warning.",
-            packs,
-        )
-        self.assertEqual(packs.count(">Get this pack, $49</button>"), 2)
-        self.assertIn("Full bundle, $99", packs)
-        self.assertIn(
-            "Gmail Manager, LinkedIn Manager, and additional agent packs, as downloads. "
-            "This is not the setup call.",
-            packs,
-        )
-        self.assertNotIn("Skool Manager", packs)
-        self.assertNotIn("YouTube Manager", packs)
-        self.assertIn(">Get the full bundle, $99</button>", packs)
-        self.assertEqual(packs.count("Checkout is not linked yet."), 3)
+        self.assertIn("Skool Manager Prompt Pack", packs)
+        self.assertIn("YouTube Manager Prompt Pack", packs)
+        self.assertIn("Graphics Manager Prompt Pack (GPT Manager)", packs)
+        self.assertNotIn("Individual agents, $49 each", packs)
+        self.assertNotIn("additional agent packs", packs)
+        self.assertNotIn("Full bundle, $99", packs)
+        self.assertIn(">Get two packs, $49</button>", packs)
+        self.assertIn(">Get all ten packs, $99</button>", packs)
+        self.assertEqual(packs.count("Checkout is not linked yet."), 2)
         self.assertNotIn("buy.stripe.com", packs)
         self.assertNotIn("stripe.com", packs)
+        self.assertNotIn("free download", packs.lower())
         self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get this pack, \$49</button>", packs)),
-            2,
-        )
-        self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get the full bundle, \$99</button>", packs)),
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get two packs, \$49</button>", packs)),
             1,
         )
+        self.assertEqual(
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get all ten packs, \$99</button>", packs)),
+            1,
+        )
+        self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
         self.assertNotIn("\u2014", html)
         self.assertNotIn("\u2013", html)
         self.assertIn('window.__PAGE__="prompts"', html)
@@ -418,7 +416,9 @@ class PublicSiteTests(unittest.TestCase):
         home = self.client.get("/").get_data(as_text=True)
         home_nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
         home_footer = home.split("<footer>", 1)[1].split("</footer>", 1)[0]
-        self.assertNotIn("/starter-prompts", home_nav)
+        self.assertIn('href="/starter-prompts#sp-prompt-packs">Prompt Packs</a>', home_nav)
+        self.assertNotIn("/prompt-pack-drafts", home_nav)
+        self.assertEqual(home_nav.count("/starter-prompts"), 1)
         self.assertIn('href="/starter-prompts"', home_footer)
         self.assertIn("Free AI Starter Prompts", home_footer)
 
@@ -501,8 +501,9 @@ class PublicSiteTests(unittest.TestCase):
             "sp-build-access",
         ):
             self.assertNotIn(gone, html, gone)
+        builder = html.split('id="sp-prompt-builder"', 1)[1].split('id="sp-prompt-packs"', 1)[0]
+        self.assertNotIn("$149", builder)
         for banned in (
-            "$149",
             "buy.stripe.com",
             "/ai-employee",
             "/api/",

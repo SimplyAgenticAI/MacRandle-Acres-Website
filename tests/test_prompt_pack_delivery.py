@@ -338,15 +338,16 @@ class PromptPackDeliveryTests(unittest.TestCase):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
         packs = html.split('id="sp-prompt-packs"', 1)[1].split('id="sp-cta"', 1)[0]
         self.assertIn('id="sp-cta"', html)
-        self.assertEqual(packs.count("Checkout is not linked yet."), 3)
+        self.assertEqual(packs.count("Checkout is not linked yet."), 2)
         self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get this pack, \$49</button>", packs)),
-            2,
-        )
-        self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get the full bundle, \$99</button>", packs)),
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get two packs, \$49</button>", packs)),
             1,
         )
+        self.assertEqual(
+            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get all ten packs, \$99</button>", packs)),
+            1,
+        )
+        self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
         self.assertNotIn("buy.stripe.com", packs)
         self.assertIn("On this page. No download file yet.", packs)
         self.assertNotIn(".md", packs)
