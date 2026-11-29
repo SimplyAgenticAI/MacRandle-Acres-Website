@@ -47,9 +47,9 @@ a{color:inherit;text-decoration:none}
  background:radial-gradient(60% 50% at 28% 18%,rgba(199,154,59,.09),transparent 70%),radial-gradient(55% 45% at 78% 72%,rgba(35,79,61,.07),transparent 70%)}
 .nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);background:rgba(248,247,243,.82);border-bottom:1px solid var(--bd-soft);transition:box-shadow .25s,background .25s}
 .nav.scrolled{box-shadow:0 6px 22px rgba(35,49,40,.1);background:rgba(248,247,243,.94)}
-.nav-in{display:flex;align-items:center;justify-content:space-between;gap:16px;height:70px}
-.brand{display:flex;align-items:center;gap:11px;min-width:0}
-.brand-main{display:flex;align-items:center;gap:11px;font-family:'Inter',system-ui,sans-serif;font-weight:700;font-size:18px;color:var(--green)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;min-height:70px;height:auto}
+.brand{display:flex;align-items:center;gap:11px;flex:0 0 auto;min-width:max-content}
+.brand-main{display:flex;align-items:center;gap:11px;font-family:'Inter',system-ui,sans-serif;font-weight:700;font-size:18px;color:var(--green);white-space:nowrap}
 .brand-hub{color:var(--ink3);font-weight:500;font-family:'Inter',system-ui,sans-serif;font-size:13px;white-space:nowrap}
 .brand-hub:hover{color:var(--gold-d)}
 .mark{width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;background:radial-gradient(circle at 38% 34%,#fbf7ea,#e9e3cf 60%,#d8cfb0);box-shadow:0 0 0 1px rgba(35,79,61,.18),0 3px 10px rgba(35,49,40,.18)}
@@ -59,8 +59,10 @@ a{color:inherit;text-decoration:none}
 .btn:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 .btn-gold{background:var(--grad-gold);color:#3a2a05;box-shadow:0 10px 26px rgba(199,154,59,.32)}
 .btn-gold:hover{box-shadow:0 14px 32px rgba(199,154,59,.42)}
-.nav-cta{padding:9px 18px}
-.nav-packs{font-weight:700;font-size:14px;color:var(--green);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.nav-cta{padding:9px 18px;flex:0 0 auto;max-width:100%}
+.nav-packs,.nav-audit{flex:0 0 auto;white-space:nowrap}
+.nav-audit{font-weight:700}
+.nav-packs{font-weight:700;font-size:14px;color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .nav-packs:hover{color:var(--green-d)}
 .nav-packs:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 .hero{text-align:center;padding:72px 0 18px}
@@ -174,11 +176,11 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
 #adminToast.show{opacity:1;transform:none}
 @media(max-width:640px){
  .builder .copy-btn{white-space:normal;text-align:center;max-width:100%}
- .nav-in{height:auto;min-height:64px;padding:10px 0;gap:10px}
+ .nav-in{min-height:64px;padding:10px 16px;gap:8px 12px}
  .brand-hub{display:none}
- .brand-main{font-size:15px;white-space:nowrap}
- .nav-cta{padding:8px 10px;font-size:12px}
- .nav-packs{font-size:13px}
+ .brand-main{font-size:16px}
+ .nav-cta{padding:10px 14px;font-size:14px}
+ .nav-packs,.nav-audit{font-size:14px;padding:8px 0}
  .prompt-top{flex-wrap:wrap}
  .copy-btn{margin-left:auto}
  .hero{padding:48px 0 8px}
@@ -193,7 +195,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
 <button id="toTop" type="button" aria-label="Back to top">↑</button>
 <p class="sr" id="copyStatus" role="status" aria-live="polite"></p>
 
-<nav class="nav">
+<nav class="nav" data-live-check="sp-nav-no-overlap">
  <div class="wrap nav-in">
   <div class="brand">
    <a class="brand-main" href="/"><span class="mark" aria-hidden="true"><span>M</span></span> MacRandle Acres</a>

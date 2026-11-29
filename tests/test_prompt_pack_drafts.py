@@ -140,7 +140,10 @@ class PromptPackDraftTests(unittest.TestCase):
         listed = re.findall(r"<li>(.*?)</li>", packs)
         self.assertEqual(listed, list(drafts.option_labels()))
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
+        self.assertEqual(html.count('data-live-check="sp-nav-no-overlap"'), 1)
+        self.assertIn('data-live-check="sp-nav-no-overlap"', nav)
         self.assertIn('href="#sp-prompt-packs">Prompt Packs</a>', nav)
+        self.assertIn(">Free Growth Audit</a>", nav)
         self.assertNotIn("/prompt-pack-drafts", nav)
 
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
