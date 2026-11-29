@@ -470,6 +470,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
    </div>
   </article>
   <div data-live-check="sp-prompt-packs-two-of-ten">
+  <div data-live-check="sp-pack-checkout-linked">
   <div class="sec-head"><h2 id="sp-packs-bundle-title">All 10 packs, $99</h2></div>
   <ul class="pack-list">
    <li>Gmail Manager Prompt Pack</li>
@@ -485,15 +486,14 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
   </ul>
   <p class="intro">All ten downloadable prompt packs. You run them in your own AI account.</p>
   <div class="pack-actions">
-   <button class="btn btn-gold" type="button" disabled aria-describedby="sp-all-soon">All 10 packs, $99</button>
-   <p class="pack-soon" id="sp-all-soon">Checkout is not linked yet.</p>
+   <a class="btn btn-gold" href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">All 10 packs, $99</a>
   </div>
   <p class="pack-quiet">Still want help setting it up? <a class="pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener">Pay $149 and get started</a></p>
   <div class="sec-head"><h2 id="sp-packs-each-title">Two packs, $49</h2></div>
   <p class="intro">Choose any two of these ten downloadable prompt packs. You run them in your own AI account. This is not the $149 setup call.</p>
   <div class="pack-actions">
-   <button class="btn btn-gold" type="button" disabled aria-describedby="sp-two-soon">Get two packs, $49</button>
-   <p class="pack-soon" id="sp-two-soon">Checkout is not linked yet.</p>
+   <a class="btn btn-gold" href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get two packs, $49</a>
+  </div>
   </div>
   </div>
  </div>
@@ -544,7 +544,7 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
 
 <script>
 document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;
-  if((a.getAttribute('href')||'').indexOf('buy.stripe.com')>-1&&window.gtag)gtag('event','pay_149_click');});
+  if((a.getAttribute('href')||'').indexOf('cNicN6c9d7mWfuY8256g801')>-1&&window.gtag)gtag('event','pay_149_click');});
 document.getElementById('yr').textContent = new Date().getFullYear();
 (function(){
  var C = window.__CONTENT__ || {};

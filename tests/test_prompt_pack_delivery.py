@@ -338,29 +338,29 @@ class PromptPackDeliveryTests(unittest.TestCase):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
         packs = html.split('id="sp-prompt-packs"', 1)[1].split('id="sp-cta"', 1)[0]
         self.assertIn('id="sp-cta"', html)
-        self.assertEqual(packs.count("Checkout is not linked yet."), 2)
-        self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get two packs, \$49</button>", packs)),
-            1,
-        )
-        self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>All 10 packs, \$99</button>", packs)),
-            1,
-        )
+        self.assertEqual(packs.count("Checkout is not linked yet."), 0)
+        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"', packs)
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"', packs)
+        self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
+        self.assertNotIn("disabled", packs)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
-        self.assertNotIn("buy.stripe.com", packs.split(">All 10 packs, $99</button>", 1)[0])
-        self.assertIn("buy.stripe.com", packs.split(">All 10 packs, $99</button>", 1)[1])
+        pay_149 = "https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"
+        self.assertNotIn(pay_149, packs.split(">All 10 packs, $99</a>", 1)[0])
+        self.assertIn(pay_149, packs.split(">All 10 packs, $99</a>", 1)[1])
+        self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", packs.split(">All 10 packs, $99</a>", 1)[1].split("Get two packs", 1)[0])
         self.assertIn("On this page. No download file yet.", packs)
         self.assertNotIn(".md", packs)
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
-        self.assertEqual(len(hrefs), 2)
-        self.assertEqual(len(set(hrefs)), 1)
+        self.assertEqual(hrefs.count(pay_149), 2)
+        self.assertEqual(html.count('href="%s"' % pay_149), 2)
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
-        self.assertEqual(nav.count(hrefs[0]), 0)
-        self.assertIn("All 10 packs, $99", nav)
-        self.assertEqual(cta.count(hrefs[0]), 1)
-        self.assertEqual(html.count(hrefs[0]), 2)
+        self.assertEqual(nav.count(pay_149), 0)
+        self.assertIn('href="#sp-packs-bundle-title">All 10 packs, $99</a>', nav)
+        self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", nav)
+        self.assertEqual(cta.count(pay_149), 1)
+        self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", cta)
+        self.assertNotIn("fZu28s1uz0Yy3Mgaad6g803", cta)
         thanks = self.client.get("/thank-you").get_data(as_text=True)
         self.assertIn("Payment received", thanks)
         self.assertNotIn("prompt-packs/download", thanks)

@@ -115,18 +115,12 @@ class PromptPackDraftTests(unittest.TestCase):
         review = packs.split('class="review-link"', 1)[1].split("</p>", 1)[0]
         self.assertNotIn("download", review.lower())
         self.assertNotIn(".md", packs)
-        self.assertNotIn("buy.stripe.com", packs.split(">All 10 packs, $99</button>", 1)[0])
         self.assertNotIn("/prompt-pack-drafts/", packs)
-        self.assertEqual(packs.count("Checkout is not linked yet."), 2)
-        self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>Get two packs, \$49</button>", packs)),
-            1,
-        )
-        self.assertEqual(
-            len(re.findall(r"<button\b[^>]*\bdisabled\b[^>]*>All 10 packs, \$99</button>", packs)),
-            1,
-        )
-        self.assertLess(packs.index(">All 10 packs, $99</button>"), packs.index(">Get two packs, $49</button>"))
+        self.assertEqual(packs.count("Checkout is not linked yet."), 0)
+        self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
+        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">All 10 packs, $99</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get two packs, $49</a>', packs)
+        self.assertLess(packs.index(">All 10 packs, $99</a>"), packs.index(">Get two packs, $49</a>"))
         self.assertIn("On this page. No download file yet.", packs)
         self.assertIn(
             "Choose any two of these ten downloadable prompt packs. "
@@ -138,7 +132,7 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertNotIn("This is not the $149 setup call.", ninety_nine)
         self.assertIn("Pay $149 and get started", ninety_nine)
         self.assertIn(PAY_149, ninety_nine)
-        self.assertNotIn(PAY_149, packs.split(">All 10 packs, $99</button>", 1)[0])
+        self.assertNotIn(PAY_149, packs.split(">All 10 packs, $99</a>", 1)[0])
         listed = re.findall(r"<li>(.*?)</li>", packs)
         self.assertEqual(listed, list(drafts.option_labels()))
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
@@ -149,7 +143,13 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertNotIn("/prompt-pack-drafts", nav)
 
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
-        self.assertEqual(hrefs, [PAY_149, PAY_149])
+        self.assertEqual(hrefs, [
+            "https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802",
+            PAY_149,
+            "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803",
+            PAY_149,
+        ])
+        self.assertEqual(html.count('href="%s"' % PAY_149), 2)
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
         self.assertEqual(nav.count('href="%s"' % PAY_149), 0)
