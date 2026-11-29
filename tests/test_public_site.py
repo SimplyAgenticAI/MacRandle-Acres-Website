@@ -388,9 +388,17 @@ class PublicSiteTests(unittest.TestCase):
             "You run them in your own AI account. This is not the $149 setup call.",
             packs,
         )
+        self.assertLess(packs.index("Starter pack, free"), packs.index("One agent, $29"))
         self.assertLess(packs.index("One agent, $29"), packs.index("Any two, $49"))
         self.assertLess(packs.index("Any two, $49"), packs.index("Ready-to-Run AI Agents, $99"))
         self.assertIn("Ready-to-Run AI Agents, $99", packs)
+        before_bundle = packs.split('id="sp-packs-bundle-title"', 1)[0]
+        after_bundle = packs.split('id="sp-packs-bundle-title"', 1)[1]
+        before_99_button = after_bundle.split(
+            'href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"', 1
+        )[0]
+        self.assertNotIn('<ul class="pack-list">', before_bundle)
+        self.assertIn('<ul class="pack-list">', before_99_button)
         self.assertIn("All ten. You run them in your own AI account.", packs)
         self.assertNotIn("This is not the $149 setup call.", packs.split("Ready-to-Run AI Agents, $99", 1)[1])
         self.assertIn("Skool Manager", packs)
