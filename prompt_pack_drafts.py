@@ -9,6 +9,8 @@ import os
 import zipfile
 from html import escape
 
+import prompt_overrides
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 DIR_NAME = "prompt_pack_draft_files"
 DIR = os.path.join(BASE, DIR_NAME)
@@ -68,10 +70,12 @@ def option_labels():
     return tuple(title_of(name) for name in FILES)
 
 
-def paid_file_bytes(name):
-    """Repo bytes, with the draft-status line removed and nothing else rewritten."""
-    raw = file_bytes(name)
-    text = raw.decode("utf-8")
+def _without_draft_line(raw):
+    """Drop the draft-status line. Everything else stays byte for byte."""
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
     if DRAFT_LINE not in text:
         return raw
     kept = []
@@ -80,6 +84,20 @@ def paid_file_bytes(name):
             continue
         kept.append(line)
     return "".join(kept).encode("utf-8")
+
+
+def paid_file_bytes(name):
+    """Buyer bytes for one catalog file.
+
+    A saved admin edit is used when one exists. Otherwise the repo file is
+    used. The draft-status line is removed and nothing else is rewritten.
+    """
+    saved = prompt_overrides.read_override_for_paid_file(name)
+    if saved is not None:
+        cleaned = _without_draft_line(saved)
+        if cleaned is not None:
+            return cleaned
+    return _without_draft_line(file_bytes(name))
 
 
 def zip_bytes(names):

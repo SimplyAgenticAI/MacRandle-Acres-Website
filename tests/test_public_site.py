@@ -1356,6 +1356,7 @@ class AuditFixesTests(unittest.TestCase):
             "/admin/audits",
             "/admin/projects",
             "/admin/ai-employees",
+            "/admin/prompts",
             "/admin/subscribers",
             "/admin/settings",
             "/admin/leads",
