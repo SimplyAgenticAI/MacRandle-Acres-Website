@@ -74,7 +74,12 @@ class FreeGmailStarterTests(unittest.TestCase):
     def test_starter_prompts_links_the_free_download(self):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
         self.assertEqual(html.count(MARKER), 1)
-        packs = html.split('id="sp-free-starter"', 1)[1].split('id="sp-packs-one-title"', 1)[0]
+        self.assertEqual(html.count('data-live-check="paid-offers-above-free-starter-2026-11-29"'), 1)
+        self.assertLess(html.index("One agent, $29"), html.index("Any three, $49"))
+        self.assertLess(html.index("Any three, $49"), html.index("Ready-to-Run AI Agents, $99"))
+        self.assertLess(html.index("Ready-to-Run AI Agents, $99"), html.index('id="sp-free-starter"'))
+        self.assertLess(html.index('id="agent-upgrade"'), html.index('id="sp-free-starter"'))
+        packs = html.split('id="sp-free-starter"', 1)[1].split("</article>", 1)[0]
         self.assertIn(MARKER, packs)
         self.assertIn('href="/downloads/free-gmail-starter.md">Get the free starter pack</a>', packs)
         self.assertNotIn("No download file yet.", html)
