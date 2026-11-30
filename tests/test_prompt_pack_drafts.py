@@ -146,7 +146,7 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertLess(packs.index("One agent, $29"), packs.index("Any three, $49"))
         self.assertLess(packs.index("Any three, $49"), packs.index('id="sp-packs-bundle-title"'))
         self.assertNotIn('<ul class="pack-list">', packs.split('id="sp-packs-bundle-title"', 1)[0])
-        ninety_nine = packs.split('id="sp-packs-bundle-title"', 1)[1].split('id="sp-packs-each-title"', 1)[0]
+        ninety_nine = packs.split('id="sp-packs-bundle-title"', 1)[1].split('id="agent-upgrade"', 1)[0]
         self.assertIn('<ul class="pack-list">', ninety_nine)
         self.assertLess(
             ninety_nine.index('<ul class="pack-list">'),

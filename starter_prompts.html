@@ -123,6 +123,15 @@ section.builder{padding:36px 0 28px}
 .packs .pack-soon{margin:0;color:var(--ink3);font-size:13.5px;font-weight:600}
 .pack-quiet{margin:14px 0 0;font-size:14px;color:var(--ink2);line-height:1.5}
 .pack-quiet a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.pack-upgrade{margin-top:18px;font-size:14px;color:var(--ink2);line-height:1.5}
+.pack-upgrade p{margin:0 0 8px}
+.pack-upgrade form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px}
+.pack-upgrade label{font-weight:700;font-size:13px;color:var(--green)}
+.pack-upgrade input{font:inherit;font-size:15px;color:var(--ink);background:var(--cream);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;min-width:0;flex:1 1 200px;max-width:320px}
+.pack-upgrade input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.pack-upgrade button{font:inherit;font-weight:700;font-size:13px;color:var(--green);background:transparent;border:1px solid var(--bd);border-radius:10px;padding:8px 12px;cursor:pointer}
+.pack-upgrade button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.pack-upgrade .upgrade-note{margin:0 0 8px;font-weight:700;color:var(--green)}
 .packs .btn{white-space:normal;text-align:center}
 .packs .btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
 .packs .btn:disabled:hover{transform:none;box-shadow:none}
@@ -501,6 +510,17 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
    <a class="btn btn-gold" href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>
   </div>
   <p class="pack-quiet">Still want help setting it up? <a class="pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener">Pay $149 and get started</a></p>
+  <div id="agent-upgrade" class="pack-upgrade" data-live-check="agent-upgrade-2026-11-29">
+   <p>Already paid for one or any three? Enter the email from that checkout to upgrade to all ten.</p>
+   <p>This is not the $149 setup call.</p>
+   __UPGRADE_NOTICE__
+   <form method="post" action="/starter-prompts/upgrade">
+    <input type="hidden" name="csrf" value="__UPGRADE_CSRF__">
+    <label for="agent-upgrade-email">Email from that checkout</label>
+    <input id="agent-upgrade-email" name="email" type="email" autocomplete="email" maxlength="160" required>
+    <button type="submit">Check for an upgrade</button>
+   </form>
+  </div>
   </div>
   </div>
  </div>

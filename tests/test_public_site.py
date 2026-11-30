@@ -403,7 +403,11 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn('<ul class="pack-list">', before_bundle)
         self.assertIn('<ul class="pack-list">', before_99_button)
         self.assertIn("All ten. You run them in your own AI account.", packs)
-        self.assertNotIn("This is not the $149 setup call.", packs.split("Ready-to-Run AI Agents, $99", 1)[1])
+        after_99 = packs.split("Ready-to-Run AI Agents, $99", 1)[1]
+        self.assertNotIn(
+            "This is not the $149 setup call.",
+            after_99.split('id="agent-upgrade"', 1)[0],
+        )
         self.assertIn("Skool Manager", packs)
         self.assertIn("YouTube Manager", packs)
         self.assertIn("Graphics Manager (GPT Manager)", packs)
