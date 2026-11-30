@@ -117,33 +117,33 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertNotIn("/prompt-pack-drafts/", packs)
         self.assertEqual(packs.count("Checkout is not linked yet."), 0)
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
-        self.assertIn('href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one</a>', packs)
-        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>', packs)
-        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three</a>', packs)
-        self.assertLess(packs.index(">Get one</a>"), packs.index(">Get any three</a>"))
-        self.assertLess(packs.index(">Get any three</a>"), packs.index(">Ready-to-Run AI Agents</a>"))
+        self.assertIn('href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one agent, $29</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Get all ten, $99</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three, $49</a>', packs)
+        self.assertLess(packs.index(">Get one agent, $29</a>"), packs.index(">Get any three, $49</a>"))
+        self.assertLess(packs.index(">Get any three, $49</a>"), packs.index(">Get all ten, $99</a>"))
         self.assertEqual(html.count('data-live-check="agent-one-29-2026-11-29"'), 1)
         self.assertNotIn("No download file yet.", packs)
         self.assertEqual(html.count('data-live-check="free-gmail-starter-download-2026-11-29"'), 1)
         self.assertIn(">Get the free starter pack</a>", packs)
         self.assertIn("One agent, $29", packs)
         self.assertIn(
-            "Choose one of the ten listed. "
-            "You run it in your own AI account. This is not the $149 setup call.",
+            "Pick one of the ten agents in the $99 card. "
+            "You run it in your own AI account.",
             packs,
         )
         self.assertIn(
-            "Choose any three of the ten listed. "
-            "You run them in your own AI account. This is not the $149 setup call.",
+            "Pick any three of the ten agents in the $99 card. "
+            "You run them in your own AI account.",
             packs,
         )
         self.assertIn('id="sp-packs-each-title">Any three, $49</h2>', packs)
         self.assertNotIn("Any two", packs)
         self.assertNotIn("Get any two", packs)
-        self.assertIn("Ready-to-Run AI Agents, $99", packs)
+        self.assertIn("All ten, $99", packs)
         self.assertLess(packs.index("One agent, $29"), packs.index("Any three, $49"))
         self.assertLess(packs.index("Any three, $49"), packs.index('id="sp-packs-bundle-title"'))
-        self.assertLess(packs.index("Ready-to-Run AI Agents, $99"), packs.index("Starter pack, free"))
+        self.assertLess(packs.index("All ten, $99"), packs.index("Starter pack, free"))
         self.assertLess(packs.index('id="agent-upgrade"'), packs.index('id="sp-free-starter"'))
         self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="business"'))
         self.assertLess(html.index('id="agent-upgrade"'), html.index('id="business"'))
@@ -157,9 +157,10 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertEqual(html.count('data-live-check="paid-offers-first-no-free-hero-2026-11-29"'), 1)
         body = html.split("<body", 1)[1]
         one = body.index("One agent, $29")
-        self.assertGreater(body.index('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>'), one)
+        self.assertLess(body.index("<h1>Ready-to-Run AI Agents</h1>"), one)
+        self.assertGreater(body.index('<h2 data-edit="sp_title">Free AI Starter Prompts</h2>'), one)
         self.assertGreater(body.index("Remove Friction. Accelerate Growth."), one)
-        self.assertGreater(body.index("Eleven prompts I've used to grow a channel"), one)
+        self.assertGreater(body.index("Twelve prompts I've used to grow a channel"), one)
         self.assertNotIn("Owner title list", body)
         self.assertGreater(body.index('id="business"'), one)
         self.assertGreater(body.index('id="sp-free-starter"'), one)
@@ -177,7 +178,7 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertNotIn("This is not the $149 setup call.", ninety_nine)
         self.assertIn("Pay $149 and get started", ninety_nine)
         self.assertIn(PAY_149, ninety_nine)
-        self.assertNotIn(PAY_149, packs.split(">Ready-to-Run AI Agents</a>", 1)[0])
+        self.assertNotIn(PAY_149, packs.split(">Get all ten, $99</a>", 1)[0])
         listed = re.findall(r"<li>(.*?)</li>", ninety_nine)
         self.assertEqual(listed, [
             "Gmail Manager",
@@ -194,8 +195,9 @@ class PromptPackDraftTests(unittest.TestCase):
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
         self.assertEqual(html.count('data-live-check="sp-nav-no-overlap"'), 1)
         self.assertIn('data-live-check="sp-nav-no-overlap"', nav)
-        self.assertIn('href="#sp-prompt-packs">AI Agents</a>', nav)
-        self.assertIn(">Free Growth Audit</a>", nav)
+        self.assertIn('href="#sp-prompt-packs">Agents</a>', nav)
+        self.assertIn('href="#sp-free-prompts">Free prompts</a>', nav)
+        self.assertNotIn("Free Growth Audit", nav)
         self.assertNotIn("/prompt-pack-drafts", nav)
 
         hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
@@ -204,13 +206,15 @@ class PromptPackDraftTests(unittest.TestCase):
             "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803",
             "https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802",
             PAY_149,
+            "https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802",
+            "https://buy.stripe.com/cNi5kEb5936G0A41DH6g804",
             PAY_149,
         ])
         self.assertEqual(html.count('href="%s"' % PAY_149), 2)
         nav = html.split("<nav", 1)[1].split("</nav>", 1)[0]
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
         self.assertEqual(nav.count('href="%s"' % PAY_149), 0)
-        self.assertIn('href="#sp-packs-bundle-title">Ready-to-Run AI Agents</a>', nav)
+        self.assertIn('href="#sp-packs-bundle-title">Get all ten, $99</a>', nav)
         self.assertEqual(cta.count('href="%s"' % PAY_149), 1)
         self.assertIn("Pay $149 and get started", cta)
         self.assertNotIn("\u2014", html)

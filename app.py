@@ -311,6 +311,10 @@ def tracking_head():
 
 
 _ADMIN_BAR_RE = re.compile(r'[ \t]*<div id="adminBar"[^>]*>.*?</div>\n?', re.S)
+_PROMPTS_EDITOR_BANNER_RE = re.compile(
+    r'[ \t]*<!--admin-editor-start-->.*?<!--admin-editor-end-->\n?', re.S)
+_PROMPTS_EDITOR_SCRIPT_RE = re.compile(
+    r'[ \t]*<script id="admin-editor">.*?</script>\n?', re.S)
 
 
 def render_page(page):
@@ -321,6 +325,11 @@ def render_page(page):
     if not is_admin:
         # Visitors never get the admin bar or its /admin links in the page source.
         html = _ADMIN_BAR_RE.sub("", html, count=1)
+        if page == "prompts":
+            # The edit banner and its editor script stay in the file for a
+            # signed-in admin. Visitors do not receive that text.
+            html = _PROMPTS_EDITOR_BANNER_RE.sub("", html, count=1)
+            html = _PROMPTS_EDITOR_SCRIPT_RE.sub("", html, count=1)
     payload = json.dumps(load_content(page), ensure_ascii=False).replace("</", "<\\/")
     inject = ("<script>window.__ADMIN__=%s;window.__CONTENT__=%s;window.__PAGE__=%s;</script>"
               % ("true" if is_admin else "false", payload, json.dumps(page)))

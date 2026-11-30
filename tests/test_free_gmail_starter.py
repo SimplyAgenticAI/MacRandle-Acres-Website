@@ -76,8 +76,8 @@ class FreeGmailStarterTests(unittest.TestCase):
         self.assertEqual(html.count(MARKER), 1)
         self.assertEqual(html.count('data-live-check="paid-offers-above-free-starter-2026-11-29"'), 1)
         self.assertLess(html.index("One agent, $29"), html.index("Any three, $49"))
-        self.assertLess(html.index("Any three, $49"), html.index("Ready-to-Run AI Agents, $99"))
-        self.assertLess(html.index("Ready-to-Run AI Agents, $99"), html.index('id="sp-free-starter"'))
+        self.assertLess(html.index("Any three, $49"), html.index("All ten, $99"))
+        self.assertLess(html.index("All ten, $99"), html.index('id="sp-free-starter"'))
         self.assertLess(html.index('id="agent-upgrade"'), html.index('id="sp-free-starter"'))
         self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="business"'))
         self.assertNotIn('id="sp-prompt-builder"', html)
@@ -86,13 +86,14 @@ class FreeGmailStarterTests(unittest.TestCase):
         self.assertEqual(html.count('data-live-check="paid-offers-first-no-free-hero-2026-11-29"'), 1)
         body = html.split("<body", 1)[1]
         one = body.index("One agent, $29")
-        self.assertGreater(body.index('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>'), one)
+        self.assertLess(body.index("<h1>Ready-to-Run AI Agents</h1>"), one)
+        self.assertGreater(body.index('<h2 data-edit="sp_title">Free AI Starter Prompts</h2>'), one)
         self.assertGreater(body.index("Remove Friction. Accelerate Growth."), one)
-        self.assertGreater(body.index("Eleven prompts I've used to grow a channel"), one)
+        self.assertGreater(body.index("Twelve prompts I've used to grow a channel"), one)
         self.assertNotIn("Owner title list", body)
         self.assertGreater(body.index('id="business"'), one)
         self.assertGreater(body.index('id="sp-free-starter"'), one)
-        for paid in ("One agent, $29", "Any three, $49", "Ready-to-Run AI Agents, $99"):
+        for paid in ("One agent, $29", "Any three, $49", "All ten, $99"):
             for marker in ('id="business"', 'id="channel"', 'id="safety"', 'id="cheaper"', 'id="sp-free-starter"'):
                 self.assertLess(html.index(paid), html.index(marker))
         self.assertNotIn('id="adminBar"', html)
@@ -108,7 +109,7 @@ class FreeGmailStarterTests(unittest.TestCase):
         self.assertNotIn("\u2013", packs)
         self.assertIn("One agent, $29", html)
         self.assertIn("Any three, $49", html)
-        self.assertIn("Ready-to-Run AI Agents, $99", html)
+        self.assertIn("All ten, $99", html)
         self.assertIn('data-live-check="agent-upgrade-2026-11-29"', html)
 
 

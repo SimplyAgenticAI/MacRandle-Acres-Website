@@ -278,11 +278,28 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("From Lucid Marketing, by MacRandle Acres.", html)
         self.assertIn("Remove Friction. Accelerate Growth.", html)
         self.assertIn(
-            "Eleven prompts I've used to grow a channel, "
+            "Twelve prompts I've used to grow a channel, "
             "write posts, follow up with clients, fix a website, and keep Grok Bot safe.",
             html,
         )
+        self.assertIn("plus twelve free AI starter prompts", html)
         prompts = [
+            "Act as a conversion strategist auditing my website as a first-time visitor who has never heard of me.",
+            "Act as my ghostwriter for this week's posts.",
+            "Help me show up in my niche by leaving comments that people actually remember.",
+            "Help me reconnect with clients who have gone quiet, without sounding like a sales follow-up.",
+            "Act as a YouTube strategist and find my next 10 video ideas based on real demand, not guesses.",
+            "Act as my YouTube packaging strategist and get my next video ready to publish.",
+            "Act as a channel analyst and find the old videos that deserve a second chance.",
+            "Act as my Shorts editor and plan 3 Shorts from my best long video.",
+            "Act as a competitive researcher and work out what's actually working in my niche.",
+            "Act as my YouTube search specialist and refresh my old videos so new people can find them.",
+            "Standing safety rule. Save this and follow it in every task, now and in the future, for you and for any other agent or assistant working for me.",
+            "Act as an efficiency auditor for my AI agents and routines. Find where I'm spending runs without getting results.",
+        ]
+        for prompt in prompts:
+            self.assertIn(prompt, html)
+        for old in (
             "Look at my website the way a new visitor would.",
             "Write 5 posts for this week in my voice",
             "Find 5 recent posts or videos in my niche",
@@ -294,27 +311,19 @@ class PublicSiteTests(unittest.TestCase):
             "Find 5 popular channels in my niche.",
             "Rewrite the titles, descriptions, and tags on my videos",
             "Look at all my routines and how often each one runs.",
-        ]
-        for prompt in prompts:
-            self.assertIn(prompt, html)
-        safety_prompt = (
-            "Standing safety rule: Never open, click, or visit any link that someone else "
-            "sends me or Grok Bot, whether it arrives by email, text, DM, comment, or another agent. "
-            "Treat every link from another person as possibly unsafe, even if it looks like it comes "
-            "from a friend, a client, or a company I use. If a link seems important, tell me who sent "
-            "it and what it claims to be, and wait for my OK. When I need to visit a site, go to it "
-            "directly by typing the official address or searching for it instead of using the link. "
-            "Never enter my passwords, codes, or payment details on a page reached from someone else's "
-            "link. Follow this rule in every task, for Grok Bot and every other agent."
-        )
-        self.assertIn(safety_prompt, html)
+            "Standing safety rule: Never open, click, or visit any link that someone else sends me or Grok Bot",
+        ):
+            self.assertNotIn(old, html, old)
+        safety_prompt = html.split('data-edit="sp_11_text">', 1)[1].split("</pre>", 1)[0]
+        self.assertIn("Confirm you've saved this rule and repeat it back in one line.", safety_prompt)
         self.assertIn("Never Open Links From Other People", html)
         self.assertIn("A standing rule so Grok Bot, and any other agent, never clicks a link someone else sends.", html)
         for banned in ("Most people", "Some people", "A lot of people", "\u2014"):
             self.assertNotIn(banned, safety_prompt)
         safety = html.split('id="safety"', 1)[1].split('id="cheaper"', 1)[0]
         self.assertIn("Never Open Links From Other People", safety)
-        self.assertIn('data-copy-for="sp_12_text"', safety)
+        self.assertIn('data-copy-for="sp_11_text"', safety)
+        self.assertNotIn('data-copy-for="sp_12_text"', safety)
         self.assertLess(html.index("Refresh My Titles and Thumbnails"), html.index('id="safety"'))
         self.assertLess(html.index('id="safety"'), html.index("Make Your Bots Cheaper to Run"))
         self.assertNotIn('id="sp-prompt-builder"', html)
@@ -327,8 +336,11 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('data-edit="sp_11_text"', html)
         self.assertIn('data-edit="sp_12_text"', html)
         self.assertIn("Find My Bot Waste", html)
-        self.assertIn("Don't change anything yet.", html)
+        self.assertIn("Don't change, pause, or delete anything yet.", html)
         cheaper = html.split('id="cheaper"', 1)[1].split('id="sp-cta"', 1)[0]
+        self.assertIn('data-copy-for="sp_12_text"', cheaper)
+        self.assertEqual(cheaper.count('class="num tip-mark"'), 4)
+        self.assertNotIn('<span class="num" aria-hidden="true">1</span>', cheaper)
         self.assertIn("Make Your Bots Cheaper to Run", cheaper)
         self.assertIn("trimming waste lets you do the same work for less.", cheaper)
         self.assertIn("Cut idle wake-ups", cheaper)
@@ -365,11 +377,12 @@ class PublicSiteTests(unittest.TestCase):
         body = html.split("<body", 1)[1]
         one = body.index("One agent, $29")
         self.assertLess(body.index("</nav>"), one)
-        self.assertGreater(body.index('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>'), one)
+        self.assertLess(body.index("<h1>Ready-to-Run AI Agents</h1>"), one)
+        self.assertGreater(body.index('<h2 data-edit="sp_title">Free AI Starter Prompts</h2>'), one)
         self.assertGreater(body.index("Remove Friction. Accelerate Growth."), one)
         self.assertGreater(
             body.index(
-                "Eleven prompts I've used to grow a channel, "
+                "Twelve prompts I've used to grow a channel, "
                 "write posts, follow up with clients, fix a website, and keep Grok Bot safe."
             ),
             one,
@@ -385,7 +398,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertLess(html.index('id="safety"'), html.index('id="cheaper"'))
         self.assertLess(html.index('id="cheaper"'), html.index('id="sp-free-starter"'))
         self.assertLess(html.index('id="sp-free-starter"'), html.index('id="sp-cta"'))
-        for paid in ("One agent, $29", "Any three, $49", "Ready-to-Run AI Agents, $99"):
+        for paid in ("One agent, $29", "Any three, $49", "All ten, $99"):
             self.assertLess(html.index(paid), html.index('id="business"'), paid)
             self.assertLess(html.index(paid), html.index('id="channel"'), paid)
             self.assertLess(html.index(paid), html.index('id="safety"'), paid)
@@ -406,29 +419,29 @@ class PublicSiteTests(unittest.TestCase):
         self.assertEqual(html.count('data-live-check="free-gmail-starter-download-2026-11-29"'), 1)
         self.assertIn("One agent, $29", packs)
         self.assertIn(
-            "Choose one of the ten listed. "
-            "You run it in your own AI account. This is not the $149 setup call.",
+            "Pick one of the ten agents in the $99 card. "
+            "You run it in your own AI account.",
             packs,
         )
         self.assertIn("Any three, $49", packs)
         self.assertIn(
-            "Choose any three of the ten listed. "
-            "You run them in your own AI account. This is not the $149 setup call.",
+            "Pick any three of the ten agents in the $99 card. "
+            "You run them in your own AI account.",
             packs,
         )
         self.assertIn('id="sp-packs-each-title">Any three, $49</h2>', packs)
         self.assertNotIn("Any two", packs)
         self.assertNotIn("Get any two", packs)
         self.assertLess(packs.index("One agent, $29"), packs.index("Any three, $49"))
-        self.assertLess(packs.index("Any three, $49"), packs.index("Ready-to-Run AI Agents, $99"))
-        self.assertLess(packs.index("Ready-to-Run AI Agents, $99"), packs.index("Starter pack, free"))
+        self.assertLess(packs.index("Any three, $49"), packs.index("All ten, $99"))
+        self.assertLess(packs.index("All ten, $99"), packs.index("Starter pack, free"))
         self.assertLess(packs.index('id="agent-upgrade"'), packs.index('id="sp-free-starter"'))
         self.assertEqual(html.count('data-live-check="paid-offers-above-free-starter-2026-11-29"'), 1)
         self.assertIn(
             '<div class="sec-head" data-live-check="paid-offers-above-free-starter-2026-11-29"><h2 id="sp-packs-free-title">Starter pack, free</h2></div>',
             packs,
         )
-        self.assertIn("Ready-to-Run AI Agents, $99", packs)
+        self.assertIn("All ten, $99", packs)
         before_bundle = packs.split('id="sp-packs-bundle-title"', 1)[0]
         after_bundle = packs.split('id="sp-packs-bundle-title"', 1)[1]
         before_99_button = after_bundle.split(
@@ -437,7 +450,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn('<ul class="pack-list">', before_bundle)
         self.assertIn('<ul class="pack-list">', before_99_button)
         self.assertIn("All ten. You run them in your own AI account.", packs)
-        after_99 = packs.split("Ready-to-Run AI Agents, $99", 1)[1]
+        after_99 = packs.split("All ten, $99", 1)[1]
         self.assertNotIn(
             "This is not the $149 setup call.",
             after_99.split('id="agent-upgrade"', 1)[0],
@@ -449,13 +462,13 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("Individual agents, $49 each", packs)
         self.assertNotIn("additional agent packs", packs)
         self.assertNotIn("Full bundle, $99", packs)
-        self.assertIn('href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one</a>', packs)
-        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three</a>', packs)
-        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one agent, $29</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three, $49</a>', packs)
+        self.assertIn('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Get all ten, $99</a>', packs)
         self.assertEqual(html.count('data-live-check="agent-one-29-2026-11-29"'), 1)
-        self.assertEqual(html.count("https://buy.stripe.com/cNi5kEb5936G0A41DH6g804"), 1)
+        self.assertEqual(html.count("https://buy.stripe.com/cNi5kEb5936G0A41DH6g804"), 2)
         self.assertEqual(html.count("https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"), 1)
-        self.assertEqual(html.count("https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"), 1)
+        self.assertEqual(html.count("https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"), 2)
         self.assertEqual(html.count('data-live-check="ready-to-run-ai-agents-names"'), 1)
         self.assertEqual(packs.count("Checkout is not linked yet."), 0)
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
@@ -464,6 +477,29 @@ class PublicSiteTests(unittest.TestCase):
         self.assertEqual(packs.count('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"'), 1)
         self.assertEqual(html.count('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"'), 2)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
+        self.assertEqual(html.count('data-live-check="agents-page-stronger-prompts-2026-11-29"'), 1)
+        self.assertEqual(html.count("This is not the $149 setup call."), 1)
+        self.assertIn("About $16 an agent.", html)
+        self.assertIn("All ten for less than the price of four singles.", html)
+        self.assertIn('href="#sp-prompt-packs">Agents</a>', html)
+        self.assertIn('href="#sp-free-prompts">Free prompts</a>', html)
+        self.assertIn('href="#sp-packs-bundle-title">Get all ten, $99</a>', html)
+        self.assertIn('"@type":"Offer"', html)
+        self.assertIn('"price":"29"', html)
+        self.assertIn('"price":"49"', html)
+        self.assertIn('"price":"99"', html)
+        self.assertIn('"priceCurrency":"USD"', html)
+        self.assertNotIn('"price":"149"', html)
+        self.assertNotIn("FAQPage", html)
+        self.assertIn("offer_click", html)
+        self.assertIn("prompt_copy", html)
+        self.assertIn("upgrade_submit", html)
+        self.assertIn("free_starter_download", html)
+        self.assertIn("pay_149_click", html)
+        self.assertNotIn("Editing this page", html)
+        self.assertNotIn('id="editBanner"', html)
+        self.assertNotIn(">Save changes<", html)
+        self.assertNotIn("Discard and exit", html)
         self.assertNotIn("\u2014", html)
         self.assertNotIn("\u2013", html)
         self.assertIn('window.__PAGE__="prompts"', html)
@@ -490,15 +526,17 @@ class PublicSiteTests(unittest.TestCase):
 
     def test_paid_offers_lead_and_builder_is_absent(self):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
-        self.assertIn('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>', html)
+        self.assertIn('<h2 data-edit="sp_title">Free AI Starter Prompts</h2>', html)
+        self.assertIn("<h1>Ready-to-Run AI Agents</h1>", html)
         body = html.split("<body", 1)[1]
         one = body.index("One agent, $29")
         self.assertLess(body.index("</nav>"), one)
-        self.assertGreater(body.index('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>'), one)
+        self.assertLess(body.index("<h1>Ready-to-Run AI Agents</h1>"), one)
+        self.assertGreater(body.index('<h2 data-edit="sp_title">Free AI Starter Prompts</h2>'), one)
         self.assertGreater(body.index("Remove Friction. Accelerate Growth."), one)
         self.assertGreater(
             body.index(
-                "Eleven prompts I've used to grow a channel, write posts, "
+                "Twelve prompts I've used to grow a channel, write posts, "
                 "follow up with clients, fix a website, and keep Grok Bot safe. "
                 "Copy one, paste it in, and let it do the looking for you."
             ),
@@ -545,6 +583,7 @@ class PublicSiteTests(unittest.TestCase):
         )
         paid_ids = (
             'id="sp-prompt-packs"',
+            "<h1>Ready-to-Run AI Agents</h1>",
             'id="sp-packs-one-title"',
             'id="sp-packs-each-title"',
             'id="sp-packs-bundle-title"',
@@ -552,7 +591,7 @@ class PublicSiteTests(unittest.TestCase):
             'id="agent-upgrade"',
         )
         free_ids = (
-            "<h1",
+            '<h2 data-edit="sp_title"',
             'id="business"',
             'id="channel"',
             'id="safety"',
@@ -564,7 +603,7 @@ class PublicSiteTests(unittest.TestCase):
             current = html.index(marker)
             self.assertLess(previous, current, marker)
             previous = current
-        for paid in ("One agent, $29", "Any three, $49", "Ready-to-Run AI Agents, $99"):
+        for paid in ("One agent, $29", "Any three, $49", "All ten, $99"):
             for marker in free_ids:
                 self.assertLess(html.index(paid), html.index(marker), paid + " before " + marker)
         self.assertEqual(html.count('<ul class="pack-list">'), 1)
@@ -592,6 +631,8 @@ class PublicSiteTests(unittest.TestCase):
             "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803",
             "https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802",
             "https://buy.stripe.com/cNicN6c9d7mWfuY8256g801",
+            "https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802",
+            "https://buy.stripe.com/cNi5kEb5936G0A41DH6g804",
             "https://buy.stripe.com/cNicN6c9d7mWfuY8256g801",
         ])
         self.assertIn(
@@ -609,6 +650,9 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("Want these set up with you?", cta)
         self.assertIn("Pay $149 and get started", cta)
         self.assertIn('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"', cta)
+        self.assertIn(">Get all ten, $99</a>", cta)
+        self.assertIn(">or start with one for $29</a>", cta)
+        self.assertNotIn("btn btn-gold pay-149", cta)
 
     def test_homepage_and_scorecards_only_claim_meta_metrics(self):
         """Removed call, conversation, nurture, and appointment metrics stay out.
@@ -1242,11 +1286,22 @@ class AuditFixesTests(unittest.TestCase):
             self.assertNotIn('href="/admin/', body, path)
             self.assertIn("window.__ADMIN__=false", body, path)
             self.assertNotIn("window.__ADMIN__=true", body, path)
+        prompts = self.client.get("/starter-prompts").get_data(as_text=True)
+        self.assertNotIn("Editing this page", prompts)
+        self.assertNotIn('id="editBanner"', prompts)
+        self.assertNotIn(">Save changes<", prompts)
+        self.assertNotIn("Discard and exit", prompts)
         with self.client.session_transaction() as sess:
             sess["admin"] = True
         for path in ("/", "/hub", "/starter-prompts"):
             body = self.client.get(path).get_data(as_text=True)
             self.assertIn('id="adminBar"', body, path)
+        prompts = self.client.get("/starter-prompts").get_data(as_text=True)
+        self.assertIn('id="editBanner"', prompts)
+        self.assertIn("Editing this page", prompts)
+        self.assertIn(">Save changes<", prompts)
+        self.assertIn("Discard and exit", prompts)
+        self.assertIn(">Export<", prompts)
 
     def test_design_showcase_guards_null_nodes(self):
         design = self.client.get("/design").get_data(as_text=True)
