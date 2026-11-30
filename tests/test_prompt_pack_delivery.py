@@ -1157,6 +1157,9 @@ class UpgradeLookupTests(unittest.TestCase):
         self.assertEqual(html.count('data-live-check="free-gmail-starter-download-2026-11-29"'), 1)
         self.assertLess(packs.index("One agent, $29"), packs.index("Any three, $49"))
         self.assertLess(packs.index("Any three, $49"), packs.index("Ready-to-Run AI Agents, $99"))
+        self.assertLess(packs.index("Ready-to-Run AI Agents, $99"), packs.index("Starter pack, free"))
+        self.assertLess(packs.index('id="agent-upgrade"'), packs.index('id="sp-free-starter"'))
+        self.assertEqual(html.count('data-live-check="paid-offers-above-free-starter-2026-11-29"'), 1)
         self.assertNotIn('<ul class="pack-list">', packs.split('id="sp-packs-bundle-title"', 1)[0])
         self.assertLess(
             packs.index('<ul class="pack-list">'),

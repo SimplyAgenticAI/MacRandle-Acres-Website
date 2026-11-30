@@ -392,9 +392,15 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('id="sp-packs-each-title">Any three, $49</h2>', packs)
         self.assertNotIn("Any two", packs)
         self.assertNotIn("Get any two", packs)
-        self.assertLess(packs.index("Starter pack, free"), packs.index("One agent, $29"))
         self.assertLess(packs.index("One agent, $29"), packs.index("Any three, $49"))
         self.assertLess(packs.index("Any three, $49"), packs.index("Ready-to-Run AI Agents, $99"))
+        self.assertLess(packs.index("Ready-to-Run AI Agents, $99"), packs.index("Starter pack, free"))
+        self.assertLess(packs.index('id="agent-upgrade"'), packs.index('id="sp-free-starter"'))
+        self.assertEqual(html.count('data-live-check="paid-offers-above-free-starter-2026-11-29"'), 1)
+        self.assertIn(
+            '<div class="sec-head" data-live-check="paid-offers-above-free-starter-2026-11-29"><h2 id="sp-packs-free-title">Starter pack, free</h2></div>',
+            packs,
+        )
         self.assertIn("Ready-to-Run AI Agents, $99", packs)
         before_bundle = packs.split('id="sp-packs-bundle-title"', 1)[0]
         after_bundle = packs.split('id="sp-packs-bundle-title"', 1)[1]
