@@ -79,6 +79,15 @@ class FreeGmailStarterTests(unittest.TestCase):
         self.assertLess(html.index("Any three, $49"), html.index("Ready-to-Run AI Agents, $99"))
         self.assertLess(html.index("Ready-to-Run AI Agents, $99"), html.index('id="sp-free-starter"'))
         self.assertLess(html.index('id="agent-upgrade"'), html.index('id="sp-free-starter"'))
+        self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="business"'))
+        self.assertNotIn('id="sp-prompt-builder"', html)
+        self.assertNotIn("Build your first Grok prompt", html)
+        self.assertEqual(html.count('data-live-check="paid-offers-top-builder-removed-2026-11-29"'), 1)
+        for paid in ("One agent, $29", "Any three, $49", "Ready-to-Run AI Agents, $99"):
+            for marker in ('id="business"', 'id="channel"', 'id="safety"', 'id="cheaper"', 'id="sp-free-starter"'):
+                self.assertLess(html.index(paid), html.index(marker))
+        self.assertNotIn('id="adminBar"', html)
+        self.assertIn("window.__ADMIN__=false", html)
         packs = html.split('id="sp-free-starter"', 1)[1].split("</article>", 1)[0]
         self.assertIn(MARKER, packs)
         self.assertIn('href="/downloads/free-gmail-starter.md">Get the free starter pack</a>', packs)
