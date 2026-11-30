@@ -75,10 +75,10 @@ class FreeGmailStarterTests(unittest.TestCase):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
         self.assertEqual(html.count(MARKER), 1)
         self.assertEqual(html.count('data-live-check="paid-offers-above-free-starter-2026-11-29"'), 1)
+        self.assertLess(html.index('id="sp-free-starter"'), html.index("One agent, $29"))
         self.assertLess(html.index("One agent, $29"), html.index("Any three, $49"))
         self.assertLess(html.index("Any three, $49"), html.index("All ten, $99"))
-        self.assertLess(html.index("All ten, $99"), html.index('id="sp-free-starter"'))
-        self.assertLess(html.index('id="agent-upgrade"'), html.index('id="sp-free-starter"'))
+        self.assertLess(html.index("All ten, $99"), html.index('id="agent-upgrade"'))
         self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="business"'))
         self.assertNotIn('id="sp-prompt-builder"', html)
         self.assertNotIn("Build your first Grok prompt", html)
@@ -92,10 +92,11 @@ class FreeGmailStarterTests(unittest.TestCase):
         self.assertGreater(body.index("Twelve prompts I've used to grow a channel"), one)
         self.assertNotIn("Owner title list", body)
         self.assertGreater(body.index('id="business"'), one)
-        self.assertGreater(body.index('id="sp-free-starter"'), one)
+        self.assertLess(body.index('id="sp-free-starter"'), one)
         for paid in ("One agent, $29", "Any three, $49", "All ten, $99"):
-            for marker in ('id="business"', 'id="channel"', 'id="safety"', 'id="cheaper"', 'id="sp-free-starter"'):
+            for marker in ('id="business"', 'id="channel"', 'id="safety"', 'id="cheaper"'):
                 self.assertLess(html.index(paid), html.index(marker))
+            self.assertLess(html.index('id="sp-free-starter"'), html.index(paid))
         self.assertNotIn('id="adminBar"', html)
         self.assertIn("window.__ADMIN__=false", html)
         packs = html.split('id="sp-free-starter"', 1)[1].split("</article>", 1)[0]

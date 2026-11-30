@@ -400,20 +400,29 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("Owner title list", body)
         self.assertNotIn("/prompt-pack-drafts", body)
         self.assertGreater(body.index('id="business"'), one)
-        self.assertGreater(body.index('id="sp-free-starter"'), one)
+        self.assertLess(body.index("<h1>Ready-to-Run AI Agents</h1>"), body.index('id="sp-free-starter"'))
+        self.assertLess(body.index('id="sp-free-starter"'), one)
+        free_to_one = html.split('id="sp-free-starter"', 1)[1].split('id="sp-packs-one-title"', 1)[0]
+        self.assertIn("</article>", free_to_one)
+        after_free = free_to_one.split("</article>", 1)[1]
+        self.assertEqual(after_free.count("<article"), 1)
+        self.assertIn('<article class="offer"', after_free)
+        self.assertNotIn("Any three", after_free)
+        self.assertNotIn("All ten", after_free)
         self.assertLess(html.index('id="sp-prompt-packs"'), html.index("<h1"))
         self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="business"'))
         self.assertLess(html.index('id="business"'), html.index('id="channel"'))
         self.assertLess(html.index('id="channel"'), html.index('id="safety"'))
         self.assertLess(html.index('id="safety"'), html.index('id="cheaper"'))
-        self.assertLess(html.index('id="cheaper"'), html.index('id="sp-free-starter"'))
+        self.assertLess(html.index('id="sp-free-starter"'), html.index('id="cheaper"'))
         self.assertLess(html.index('id="sp-free-starter"'), html.index('id="sp-cta"'))
+        self.assertLess(html.index('id="sp-free-starter"'), html.index('id="sp-packs-one-title"'))
         for paid in ("One agent, $29", "Any three, $49", "All ten, $99"):
             self.assertLess(html.index(paid), html.index('id="business"'), paid)
             self.assertLess(html.index(paid), html.index('id="channel"'), paid)
             self.assertLess(html.index(paid), html.index('id="safety"'), paid)
             self.assertLess(html.index(paid), html.index('id="cheaper"'), paid)
-            self.assertLess(html.index(paid), html.index('id="sp-free-starter"'), paid)
+            self.assertLess(html.index('id="sp-free-starter"'), html.index(paid), paid)
         self.assertLess(html.index('id="agent-upgrade"'), html.index('id="business"'))
         self.assertNotIn('id="adminBar"', html)
         self.assertIn("window.__ADMIN__=false", html)
@@ -442,11 +451,17 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('id="sp-packs-each-title">Any three, $49</h2>', packs)
         self.assertNotIn("Any two", packs)
         self.assertNotIn("Get any two", packs)
+        self.assertLess(packs.index("Starter pack, free"), packs.index("One agent, $29"))
+        self.assertLess(packs.index('id="sp-free-starter"'), packs.index("One agent, $29"))
         self.assertLess(packs.index("One agent, $29"), packs.index("Any three, $49"))
         self.assertLess(packs.index("Any three, $49"), packs.index("All ten, $99"))
-        self.assertLess(packs.index("All ten, $99"), packs.index("Starter pack, free"))
-        self.assertLess(packs.index('id="agent-upgrade"'), packs.index('id="sp-free-starter"'))
+        self.assertLess(packs.index('id="sp-free-starter"'), packs.index('id="agent-upgrade"'))
         self.assertEqual(html.count('data-live-check="paid-offers-above-free-starter-2026-11-29"'), 1)
+        self.assertEqual(html.count('data-live-check="free-gmail-first-2026-11-30"'), 1)
+        self.assertLess(
+            html.index('data-live-check="free-gmail-first-2026-11-30"'),
+            html.index('id="sp-free-starter"'),
+        )
         self.assertIn(
             '<div class="sec-head" data-live-check="paid-offers-above-free-starter-2026-11-29"><h2 id="sp-packs-free-title">Starter pack, free</h2></div>',
             packs,
@@ -555,7 +570,8 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("Owner title list", body)
         self.assertNotIn("/prompt-pack-drafts", body)
         self.assertGreater(body.index('id="business"'), one)
-        self.assertGreater(body.index('id="sp-free-starter"'), one)
+        self.assertLess(body.index("<h1>Ready-to-Run AI Agents</h1>"), body.index('id="sp-free-starter"'))
+        self.assertLess(body.index('id="sp-free-starter"'), one)
         self.assertNotIn('id="sp-prompt-builder"', html)
         self.assertNotIn("#sp-prompt-builder", html)
         self.assertNotIn('data-live-check="sp-one-box-grok-prompt"', html)
@@ -594,6 +610,9 @@ class PublicSiteTests(unittest.TestCase):
         paid_ids = (
             'id="sp-prompt-packs"',
             "<h1>Ready-to-Run AI Agents</h1>",
+            'data-live-check="free-gmail-first-2026-11-30"',
+            'id="sp-packs-free-title"',
+            'id="sp-free-starter"',
             'id="sp-packs-one-title"',
             'id="sp-packs-each-title"',
             'id="sp-packs-bundle-title"',
@@ -606,7 +625,6 @@ class PublicSiteTests(unittest.TestCase):
             'id="channel"',
             'id="safety"',
             'id="cheaper"',
-            'id="sp-free-starter"',
         )
         previous = -1
         for marker in paid_ids + free_ids + ('id="sp-cta"',):
@@ -616,6 +634,7 @@ class PublicSiteTests(unittest.TestCase):
         for paid in ("One agent, $29", "Any three, $49", "All ten, $99"):
             for marker in free_ids:
                 self.assertLess(html.index(paid), html.index(marker), paid + " before " + marker)
+        self.assertLess(html.index('id="sp-free-starter"'), html.index('id="sp-packs-one-title"'))
         self.assertEqual(html.count('<ul class="pack-list">'), 1)
         before_bundle = html.split('id="sp-packs-bundle-title"', 1)[0]
         bundle = html.split('id="sp-packs-bundle-title"', 1)[1].split('id="agent-upgrade"', 1)[0]
