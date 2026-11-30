@@ -361,7 +361,24 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("$497", cta)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-draft"'), 1)
         self.assertEqual(html.count('data-live-check="paid-offers-top-builder-removed-2026-11-29"'), 1)
-        self.assertLess(html.index("<h1"), html.index('id="sp-prompt-packs"'))
+        self.assertEqual(html.count('data-live-check="paid-offers-first-no-free-hero-2026-11-29"'), 1)
+        body = html.split("<body", 1)[1]
+        one = body.index("One agent, $29")
+        self.assertLess(body.index("</nav>"), one)
+        self.assertGreater(body.index('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>'), one)
+        self.assertGreater(body.index("Remove Friction. Accelerate Growth."), one)
+        self.assertGreater(
+            body.index(
+                "Eleven prompts I've used to grow a channel, "
+                "write posts, follow up with clients, fix a website, and keep Grok Bot safe."
+            ),
+            one,
+        )
+        self.assertNotIn("Owner title list", body)
+        self.assertNotIn("/prompt-pack-drafts", body)
+        self.assertGreater(body.index('id="business"'), one)
+        self.assertGreater(body.index('id="sp-free-starter"'), one)
+        self.assertLess(html.index('id="sp-prompt-packs"'), html.index("<h1"))
         self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="business"'))
         self.assertLess(html.index('id="business"'), html.index('id="channel"'))
         self.assertLess(html.index('id="channel"'), html.index('id="safety"'))
@@ -474,6 +491,23 @@ class PublicSiteTests(unittest.TestCase):
     def test_paid_offers_lead_and_builder_is_absent(self):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
         self.assertIn('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>', html)
+        body = html.split("<body", 1)[1]
+        one = body.index("One agent, $29")
+        self.assertLess(body.index("</nav>"), one)
+        self.assertGreater(body.index('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>'), one)
+        self.assertGreater(body.index("Remove Friction. Accelerate Growth."), one)
+        self.assertGreater(
+            body.index(
+                "Eleven prompts I've used to grow a channel, write posts, "
+                "follow up with clients, fix a website, and keep Grok Bot safe. "
+                "Copy one, paste it in, and let it do the looking for you."
+            ),
+            one,
+        )
+        self.assertNotIn("Owner title list", body)
+        self.assertNotIn("/prompt-pack-drafts", body)
+        self.assertGreater(body.index('id="business"'), one)
+        self.assertGreater(body.index('id="sp-free-starter"'), one)
         self.assertNotIn('id="sp-prompt-builder"', html)
         self.assertNotIn("#sp-prompt-builder", html)
         self.assertNotIn('data-live-check="sp-one-box-grok-prompt"', html)
@@ -500,6 +534,11 @@ class PublicSiteTests(unittest.TestCase):
         ):
             self.assertNotIn(gone, html, gone)
         self.assertEqual(html.count('data-live-check="paid-offers-top-builder-removed-2026-11-29"'), 1)
+        self.assertEqual(html.count('data-live-check="paid-offers-first-no-free-hero-2026-11-29"'), 1)
+        self.assertLess(
+            html.index('data-live-check="paid-offers-first-no-free-hero-2026-11-29"'),
+            html.index("One agent, $29"),
+        )
         self.assertLess(
             html.index('data-live-check="paid-offers-top-builder-removed-2026-11-29"'),
             html.index('id="business"'),
@@ -513,13 +552,14 @@ class PublicSiteTests(unittest.TestCase):
             'id="agent-upgrade"',
         )
         free_ids = (
+            "<h1",
             'id="business"',
             'id="channel"',
             'id="safety"',
             'id="cheaper"',
             'id="sp-free-starter"',
         )
-        previous = html.index("<h1")
+        previous = -1
         for marker in paid_ids + free_ids + ('id="sp-cta"',):
             current = html.index(marker)
             self.assertLess(previous, current, marker)
