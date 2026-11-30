@@ -118,18 +118,28 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("Schedule a Call", self.client.get("/").get_data(as_text=True))
         self.assertNotIn("Schedule a Call", self.client.get("/hub").get_data(as_text=True))
 
-    def test_admin_comment_and_footer_link_are_gone(self):
-        for path in ("/", "/hub"):
+    def test_logged_out_footer_has_small_admin_sign_in(self):
+        pages = (("/", "/"), ("/hub", "/hub"), ("/starter-prompts", "/starter-prompts"))
+        for path, nxt in pages:
             html = self.client.get(path).get_data(as_text=True)
             footer = html.split("<footer>", 1)[1].split("</footer>", 1)[0]
-            self.assertNotIn("/admin", footer, path)
+            self.assertIn('class="foot-admin"', footer, path)
+            self.assertIn('href="/admin/login?next=%s"' % nxt, footer, path)
+            self.assertIn(">Admin sign-in</a>", footer, path)
+            self.assertNotIn("btn-gold", footer.split('class="foot-admin"', 1)[1], path)
             self.assertNotIn("adminLink", html, path)
             self.assertNotIn("Admin · Edit site", html, path)
             self.assertNotIn("ADMIN EDITING", html, path)
-            self.assertIsNone(re.search(r"<!--[\s\S]*?/admin/login[\s\S]*?-->", html), path)
+            self.assertNotIn('id="adminBar"', html, path)
+            self.assertNotIn("/admin/logout", html, path)
+            self.assertNotIn(">Log out<", html, path)
+            for comment in re.findall(r"<!--.*?-->", html, re.S):
+                self.assertNotIn("/admin/login", comment, path)
         login = self.client.get("/admin/login")
         self.assertEqual(login.status_code, 200)
-        self.assertIn("password", login.get_data(as_text=True).lower())
+        body = login.get_data(as_text=True)
+        self.assertIn("password", body.lower())
+        self.assertIn('type=password', body)
 
     def test_canonicals_meta_and_favicon(self):
         expected = {
@@ -1283,9 +1293,15 @@ class AuditFixesTests(unittest.TestCase):
         for path in ("/", "/hub", "/starter-prompts"):
             body = self.client.get(path).get_data(as_text=True)
             self.assertNotIn('id="adminBar"', body, path)
-            self.assertNotIn('href="/admin/', body, path)
+            self.assertNotIn("/admin/logout", body, path)
+            self.assertNotIn(">Log out<", body, path)
+            self.assertIn('class="foot-admin"', body, path)
+            self.assertIn(">Admin sign-in</a>", body, path)
             self.assertIn("window.__ADMIN__=false", body, path)
             self.assertNotIn("window.__ADMIN__=true", body, path)
+            css = body.split("#adminBar{", 1)[1].split("}", 1)[0]
+            self.assertIn("flex-wrap:wrap", css, path)
+            self.assertIn("max-width:calc(100% - 24px)", css, path)
         prompts = self.client.get("/starter-prompts").get_data(as_text=True)
         self.assertNotIn("Editing this page", prompts)
         self.assertNotIn('id="editBanner"', prompts)
@@ -1296,12 +1312,51 @@ class AuditFixesTests(unittest.TestCase):
         for path in ("/", "/hub", "/starter-prompts"):
             body = self.client.get(path).get_data(as_text=True)
             self.assertIn('id="adminBar"', body, path)
+            self.assertIn(">Log out<", body, path)
+            self.assertIn("/admin/logout", body, path)
+            self.assertIn('class="eb-logout ab-logout"', body, path)
+            self.assertNotIn('class="foot-admin"', body, path)
+            self.assertNotIn(">Admin sign-in</a>", body, path)
         prompts = self.client.get("/starter-prompts").get_data(as_text=True)
         self.assertIn('id="editBanner"', prompts)
         self.assertIn("Editing this page", prompts)
         self.assertIn(">Save changes<", prompts)
         self.assertIn("Discard and exit", prompts)
         self.assertIn(">Export<", prompts)
+
+    def test_admin_tool_pages_show_logout(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        audit_path = os.path.join(tmp.name, "audits.json")
+        with self.client.session_transaction() as sess:
+            sess["admin"] = True
+        paths = (
+            "/admin/scorecards",
+            "/admin/analytics",
+            "/admin/bookings",
+            "/admin/audits",
+            "/admin/projects",
+            "/admin/ai-employees",
+            "/admin/subscribers",
+            "/admin/settings",
+            "/admin/leads",
+        )
+        for path in paths:
+            page = self.client.get(path)
+            self.assertEqual(page.status_code, 200, path)
+            html = page.get_data(as_text=True)
+            self.assertIn('class="admin-session"', html, path)
+            self.assertIn('>Log out</a>', html, path)
+            self.assertIn('href="/admin/logout?next=/"', html, path)
+            self.assertNotIn(">Admin sign-in</a>", html, path)
+        with patch.object(site, "AUDITS_PATH", audit_path):
+            created = self.client.post("/admin/audits/new", data={"client": "Logout Check"})
+            self.assertIn(created.status_code, (301, 302))
+            editor = self.client.get(created.headers["Location"])
+            self.assertEqual(editor.status_code, 200)
+            editor_html = editor.get_data(as_text=True)
+            self.assertIn('class="admin-session"', editor_html)
+            self.assertIn('>Log out</a>', editor_html)
 
     def test_design_showcase_guards_null_nodes(self):
         design = self.client.get("/design").get_data(as_text=True)
