@@ -13,3 +13,4 @@ audits.json
 settings.json
 projects.json
 ai_employees.json
+prompt_overrides/

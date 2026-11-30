@@ -19,6 +19,11 @@ Environment variables (set these on Render → Environment):
   STRIPE_PRICE_ID_99 : Price id for the ten-pack checkout.
   STRIPE_PRICE_ID_UPGRADE_50 : Price id for the $50 upgrade from a paid $49. Optional.
   STRIPE_PRICE_ID_UPGRADE_70 : Price id for the $70 upgrade from a paid $29. Optional.
+  DATA_DIR        — optional directory for admin data, including saved agent
+                    prompt edits. A Render disk mounted at /var/data (or
+                    /data, /mnt/data, /persistent, /disk) is used without
+                    this variable. Prompt saves are refused when no disk is
+                    mounted, so an edit cannot vanish on the next deploy.
 """
 import os
 import re
@@ -31,6 +36,7 @@ from flask import (Flask, abort, request, session, redirect, jsonify,
                    send_from_directory, Response)
 
 import seasonal
+import prompt_overrides
 import prompt_pack_drafts
 import prompt_pack_fulfillment
 
@@ -68,6 +74,7 @@ try:
 except Exception:
     DATA = BASE
     DATA_IS_PERSISTENT = False
+prompt_overrides.configure(DATA, DATA_IS_PERSISTENT)
 SITE = (os.getenv("SITE_URL") or CANONICAL_ORIGIN).rstrip("/")
 PAGES = {
     "main": {"html": "index.html", "content": "content.json"},
@@ -423,11 +430,16 @@ def starter_prompts():
 @app.route("/downloads/free-gmail-starter.md")
 def free_gmail_starter_download():
     """Public free starter file. Paid catalog files stay on their own routes."""
-    path = os.path.join(BASE, "downloads", "free-gmail-starter.md")
-    with open(path, "rb") as handle:
-        body = handle.read()
+    saved = prompt_overrides.read_override("free-gmail")
+    if saved is None:
+        path = os.path.join(BASE, "downloads", "free-gmail-starter.md")
+        with open(path, "rb") as handle:
+            body = handle.read()
+    else:
+        body = saved
     resp = Response(body, mimetype="text/markdown")
     resp.headers["Content-Disposition"] = 'attachment; filename="free-gmail-starter.md"'
+    resp.headers["Cache-Control"] = "no-store"
     return resp
 
 
@@ -568,6 +580,223 @@ def _login_page(message, nxt="/"):
     return Response(html, mimetype="text/html")
 
 
+# ---------- agent prompt editor ----------
+# Buyer files stay in the repo. A save writes a copy on the persistent disk
+# (the same DATA dir as the other admin stores). Downloads prefer that copy.
+PROMPT_MSG_DISK = (
+    "Saves are turned off. This server has no persistent disk, so an edit would "
+    "disappear on the next deploy. In Render, open this service, choose Disks, "
+    "and add a disk mounted at /var/data. Choose the smallest size. If the disk "
+    "is mounted at a different path, set the DATA_DIR environment variable to "
+    "that path, then redeploy."
+)
+PROMPT_MSG_CSRF = "Your session expired. Refresh this page and try again."
+PROMPT_MSG_EMPTY = "That prompt is empty. Nothing was saved."
+PROMPT_MSG_LONG = "That prompt is too long. Nothing was saved."
+PROMPT_MSG_FAIL = "The server could not store that edit. Nothing was saved."
+PROMPT_MSG_SAVED = "Saved. Buyer downloads serve this text now."
+PROMPT_MSG_REVERTED = "Removed the saved edit. Downloads serve the repo file again."
+PROMPT_MSG_ACTION = "Nothing was saved."
+
+_PROMPT_PAGE_CSS = """<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:#F8F7F3;color:#2D2D2D;padding:30px 16px}
+.wrap{max-width:860px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+h1{font-size:23px;color:#234F3D}
+a.back{font-size:13px;color:#5c635e;text-decoration:none}
+.lead{font-size:14px;color:#5c635e;line-height:1.55;margin:8px 0 16px}
+.warn{background:#fbf0e7;color:#a4632a;border-radius:10px;padding:11px 13px;font-size:14px;font-weight:600;line-height:1.5;margin-bottom:14px}
+.err{background:#fdecea;color:#9b2c2c;border-radius:10px;padding:11px 13px;font-size:14px;font-weight:600;line-height:1.5;margin-bottom:14px}
+.ok{background:#e8f3ec;color:#1c6b40;border-radius:10px;padding:11px 13px;font-size:14px;font-weight:600;margin-bottom:14px}
+.list{list-style:none;display:grid;gap:10px}
+.list a{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid rgba(35,79,61,.12);border-radius:14px;padding:14px 16px;text-decoration:none;color:#234F3D;box-shadow:0 8px 22px rgba(35,49,40,.05)}
+.list a:hover{border-color:rgba(35,79,61,.35)}
+.list .name{font-weight:700}
+.list .meta{font-size:12px;color:#5c635e;font-weight:600}
+.badge{font-size:12px;font-weight:700;border-radius:100px;padding:4px 9px;background:#e8f3ec;color:#1c6b40}
+.badge.repo{background:#f3f1ea;color:#5c635e}
+.card{background:#fff;border:1px solid rgba(35,79,61,.12);border-radius:16px;padding:20px;box-shadow:0 8px 22px rgba(35,49,40,.06)}
+.card p{font-size:13.5px;color:#5c635e;line-height:1.55;margin-bottom:8px}
+label.fld{display:block;font-size:13px;font-weight:700;color:#234F3D;margin:12px 0 6px}
+textarea{width:100%;min-height:420px;padding:12px 13px;border:1px solid rgba(35,79,61,.2);border-radius:10px;font-size:13.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:1.45;color:#2D2D2D}
+textarea:focus{outline:2px solid rgba(199,154,59,.45)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button.save{border:none;background:linear-gradient(135deg,#2a5c47,#1a3b2d);color:#f6f4ec;font-weight:700;font-size:14px;padding:12px 20px;border-radius:10px;cursor:pointer}
+button.revert{border:none;background:none;color:#a4632a;font-weight:700;font-size:13px;cursor:pointer;text-decoration:underline;padding:6px 0}
+</style>"""
+
+
+def _prompt_page(title, body):
+    html = (
+        "<!doctype html><html lang=en><head><meta charset=utf-8>"
+        "<meta name=viewport content=\"width=device-width,initial-scale=1\">"
+        "<meta name=robots content=noindex>"
+        "<title>%s - MacRandle Acres</title>"
+        "<link rel=\"icon\" href=\"/favicon.ico\">"
+        "<link rel=\"apple-touch-icon\" href=\"/apple-touch-icon.png\">"
+        "<link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap\" rel=stylesheet>"
+        "%s</head><body><div class=\"wrap\">%s</div></body></html>"
+    ) % (_esc(title), _PROMPT_PAGE_CSS, body)
+    resp = Response(_admin_tool_page(html, "/"), mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _prompt_disk_banner():
+    if prompt_overrides.can_save():
+        return ""
+    return "<div class='warn'>%s</div>" % _esc(PROMPT_MSG_DISK)
+
+
+def _prompt_token():
+    if not session.get("ai_csrf"):
+        session["ai_csrf"] = secrets.token_urlsafe(32)
+    return session.get("ai_csrf") or ""
+
+
+def _prompt_text(key):
+    """Text buyers get right now: saved edit, or the repo file."""
+    item = prompt_overrides.agent(key)
+    if item.paid_name:
+        raw = prompt_pack_drafts.paid_file_bytes(item.paid_name)
+    else:
+        saved = prompt_overrides.read_override(key)
+        raw = prompt_overrides.repo_bytes(key) if saved is None else saved
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return prompt_overrides.repo_bytes(key).decode("utf-8")
+
+
+def _apply_prompt_post(key):
+    """Return ('redirect', url) or ('error', message, textarea text, status)."""
+    posted = prompt_overrides.normalize_text(request.form.get("body") or "")
+    if not _ai_csrf_ok(request.form.get("csrf")):
+        shown = posted if request.form.get("body") is not None else _prompt_text(key)
+        return ("error", PROMPT_MSG_CSRF, shown, 400)
+    action = request.form.get("action") or ""
+    if action == "revert":
+        if not prompt_overrides.can_save():
+            return ("error", PROMPT_MSG_DISK, _prompt_text(key), 409)
+        if not prompt_overrides.delete_override(key):
+            return ("error", PROMPT_MSG_FAIL, _prompt_text(key), 500)
+        return ("redirect", "/admin/prompts/" + key + "?reverted=1")
+    if action != "save":
+        return ("error", PROMPT_MSG_ACTION, posted, 400)
+    if not prompt_overrides.can_save():
+        return ("error", PROMPT_MSG_DISK, posted, 409)
+    if not posted.strip():
+        return ("error", PROMPT_MSG_EMPTY, posted, 400)
+    if len(posted) > prompt_overrides.MAX_CHARS:
+        return ("error", PROMPT_MSG_LONG, posted, 400)
+    if not prompt_overrides.write_override(key, posted):
+        return ("error", PROMPT_MSG_FAIL, posted, 500)
+    return ("redirect", "/admin/prompts/" + key + "?saved=1")
+
+
+@app.route("/admin/prompts")
+def admin_prompts():
+    if not session.get("admin"):
+        return redirect("/admin/login?next=/admin/prompts")
+    rows = []
+    for item in prompt_overrides.AGENTS:
+        kind = "Free download" if item.kind == "free" else "Paid download"
+        if prompt_overrides.has_override(item.key):
+            badge = "<span class='badge'>Saved edit</span>"
+        else:
+            badge = "<span class='badge repo'>Repo file</span>"
+        rows.append(
+            "<li><a href='/admin/prompts/%s'><span><span class='name'>%s</span>"
+            "<span class='meta'> &middot; %s</span></span>%s</a></li>"
+            % (item.key, _esc(item.label), _esc(kind), badge)
+        )
+    body = (
+        "<div class='top'><h1>Agent prompts</h1>"
+        "<a class='back' href='/'>&larr; Site</a></div>"
+        "<p class='lead'>Edit the 11 agent files buyers download. A save updates "
+        "the free starter and every paid download that includes that agent, "
+        "including the three-pack and the all-ten bundle.</p>"
+        "%s<ul class='list'>%s</ul>"
+    ) % (_prompt_disk_banner(), "".join(rows))
+    return _prompt_page("Agent prompts", body)
+
+
+@app.route("/admin/prompts/<key>", methods=["GET", "POST"])
+def admin_prompt_edit(key):
+    if not session.get("admin"):
+        return redirect("/admin/login?next=" + _safe_next("/admin/prompts/" + key))
+    item = prompt_overrides.agent(key)
+    if item is None:
+        abort(404)
+    error = ""
+    status = 200
+    text = None
+    if request.method == "POST":
+        outcome = _apply_prompt_post(key)
+        if outcome[0] == "redirect":
+            return redirect(outcome[1])
+        error = outcome[1]
+        text = outcome[2]
+        status = outcome[3]
+    if text is None:
+        text = _prompt_text(key)
+    flash = ""
+    if request.method == "GET":
+        if request.args.get("saved") == "1":
+            flash = PROMPT_MSG_SAVED
+        elif request.args.get("reverted") == "1":
+            flash = PROMPT_MSG_REVERTED
+    if item.kind == "free":
+        where = "Public download: /downloads/free-gmail-starter.md"
+    else:
+        where = "Paid downloads for this agent, the three-pack, and the all-ten bundle serve this text."
+    state = "Serving a saved edit." if prompt_overrides.has_override(key) else "Serving the repo file."
+    notes = (
+        "<div class='err'>%s</div>" % _esc(error) if error else ""
+    ) + (
+        "<div class='ok'>%s</div>" % _esc(flash) if flash else ""
+    )
+    revert = ""
+    if prompt_overrides.has_override(key):
+        revert = (
+            "<form method='post' action='/admin/prompts/%s'>"
+            "<input type='hidden' name='csrf' value='%s'>"
+            "<input type='hidden' name='action' value='revert'>"
+            "<button class='revert' type='submit' "
+            "onclick=\"return confirm('Remove the saved edit and serve the repo file?')\">"
+            "Use the repo file</button></form>"
+        ) % (item.key, _esc(_prompt_token()))
+    body = (
+        "<div class='top'><h1>Edit %s</h1>"
+        "<a class='back' href='/admin/prompts'>&larr; All agents</a></div>"
+        "%s%s"
+        "<div class='card'>"
+        "<p>%s</p><p>Repo file: %s. %s</p>"
+        "<form method='post' action='/admin/prompts/%s'>"
+        "<input type='hidden' name='csrf' value='%s'>"
+        "<input type='hidden' name='action' value='save'>"
+        "<label class='fld' for='prompt-body'>Prompt text</label>"
+        "<textarea id='prompt-body' name='body' spellcheck='false'>%s</textarea>"
+        "<div class='actions'><button class='save' type='submit'>Save</button></div>"
+        "</form>%s</div>"
+    ) % (
+        _esc(item.label),
+        _prompt_disk_banner(),
+        notes,
+        _esc(where),
+        _esc(item.repo_rel),
+        _esc(state),
+        item.key,
+        _esc(_prompt_token()),
+        _esc(text),
+        revert,
+    )
+    resp = _prompt_page("Edit " + item.label, body)
+    resp.status_code = status
+    return resp
+
+
 # ---------- static sibling assets (logo-v5.jpg, etc.) ----------
 @app.route("/<path:path>")
 def assets(path):
@@ -575,6 +804,9 @@ def assets(path):
         abort(404)
     drafts_dir = prompt_pack_drafts.DIR_NAME
     if path == drafts_dir or path.startswith(drafts_dir + "/"):
+        abort(404)
+    # Saved prompt edits are admin-only. Never hand them out as static files.
+    if path == "prompt_overrides" or path.startswith("prompt_overrides/"):
         abort(404)
     full = os.path.join(BASE, path)
     if os.path.isfile(full):
