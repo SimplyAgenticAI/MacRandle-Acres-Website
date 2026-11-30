@@ -317,15 +317,10 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('data-copy-for="sp_12_text"', safety)
         self.assertLess(html.index("Refresh My Titles and Thumbnails"), html.index('id="safety"'))
         self.assertLess(html.index('id="safety"'), html.index("Make Your Bots Cheaper to Run"))
-        outside_builder = re.sub(
-            r'<section\b[^>]*\bid="sp-prompt-builder"[^>]*>.*?</section>',
-            "",
-            html,
-            count=1,
-            flags=re.S,
-        )
-        self.assertNotIn('id="sp-prompt-builder"', outside_builder)
-        self.assertEqual(outside_builder.count("Grok"), outside_builder.count("Grok Bot"))
+        self.assertNotIn('id="sp-prompt-builder"', html)
+        self.assertNotIn("Build your first Grok prompt", html)
+        self.assertNotIn("Build my prompt", html)
+        self.assertEqual(html.count("Grok"), html.count("Grok Bot"))
         self.assertEqual(len(re.findall(r'data-copy-for="sp_\d+_text"', html)), 12)
         self.assertIn('data-edit="sp_01_text"', html)
         self.assertIn('data-edit="sp_10_text"', html)
@@ -365,8 +360,23 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn("Grok", cta)
         self.assertNotIn("$497", cta)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-draft"'), 1)
-        self.assertLess(html.index('id="sp-prompt-builder"'), html.index('id="sp-prompt-packs"'))
-        self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="sp-cta"'))
+        self.assertEqual(html.count('data-live-check="paid-offers-top-builder-removed-2026-11-29"'), 1)
+        self.assertLess(html.index("<h1"), html.index('id="sp-prompt-packs"'))
+        self.assertLess(html.index('id="sp-prompt-packs"'), html.index('id="business"'))
+        self.assertLess(html.index('id="business"'), html.index('id="channel"'))
+        self.assertLess(html.index('id="channel"'), html.index('id="safety"'))
+        self.assertLess(html.index('id="safety"'), html.index('id="cheaper"'))
+        self.assertLess(html.index('id="cheaper"'), html.index('id="sp-free-starter"'))
+        self.assertLess(html.index('id="sp-free-starter"'), html.index('id="sp-cta"'))
+        for paid in ("One agent, $29", "Any three, $49", "Ready-to-Run AI Agents, $99"):
+            self.assertLess(html.index(paid), html.index('id="business"'), paid)
+            self.assertLess(html.index(paid), html.index('id="channel"'), paid)
+            self.assertLess(html.index(paid), html.index('id="safety"'), paid)
+            self.assertLess(html.index(paid), html.index('id="cheaper"'), paid)
+            self.assertLess(html.index(paid), html.index('id="sp-free-starter"'), paid)
+        self.assertLess(html.index('id="agent-upgrade"'), html.index('id="business"'))
+        self.assertNotIn('id="adminBar"', html)
+        self.assertIn("window.__ADMIN__=false", html)
         packs = html.split('id="sp-prompt-packs"', 1)[1].split('id="sp-cta"', 1)[0]
         self.assertIn("Starter pack, free", packs)
         self.assertIn(
@@ -461,99 +471,104 @@ class PublicSiteTests(unittest.TestCase):
         design = self.client.get("/design").get_data(as_text=True)
         self.assertIn('href="/starter-prompts"', design)
 
-    def test_starter_prompt_builder(self):
+    def test_paid_offers_lead_and_builder_is_absent(self):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
-        self.assertEqual(html.count('data-live-check="sp-one-box-grok-prompt"'), 1)
+        self.assertIn('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>', html)
+        self.assertNotIn('id="sp-prompt-builder"', html)
+        self.assertNotIn("#sp-prompt-builder", html)
+        self.assertNotIn('data-live-check="sp-one-box-grok-prompt"', html)
         self.assertNotIn('data-live-check="sp-build-your-first-grok-prompt"', html)
-        self.assertLess(html.index('id="cheaper"'), html.index('id="sp-prompt-builder"'))
-        self.assertLess(html.index('id="sp-prompt-builder"'), html.index('id="sp-cta"'))
-        section = html.split('id="sp-prompt-builder"', 1)[1].split('id="sp-cta"', 1)[0]
-        self.assertIn("Build your first Grok prompt", section)
-        self.assertIn(
-            "Describe what you want done. This page wraps it in a Grok system prompt "
-            "and a short setup list you can copy.",
-            section,
-        )
-        self.assertIn(
-            "This writes a starting prompt. It does not create the bot, set it up, or connect any accounts.",
-            section,
-        )
-        self.assertEqual(len(re.findall(r"<textarea\b", section)), 1)
-        tag = re.search(r'<textarea\b[^>]*\bid="sp-build-want"[^>]*>', section)
-        self.assertIsNotNone(tag)
-        self.assertIn("required", tag.group(0))
-        self.assertIn(
-            'placeholder="Take answering the same visitor questions off my plate so I can spend that time on calls."',
-            tag.group(0),
-        )
-        self.assertIn("Describe what you want done", section)
-        self.assertIn(">Build my prompt</button>", section)
-        self.assertRegex(section, r'\bid="sp-build-outputs"[^>]*\bhidden\b')
-        self.assertIn('data-copy-for="sp-built-system"', section)
-        self.assertIn('data-copy-for="sp-built-setup"', section)
-        self.assertEqual(len(re.findall(r'data-copy-for="sp-built-(?:system|setup)"', section)), 2)
-        self.assertIn('id="sp-built-system"', section)
-        self.assertIn('id="sp-built-setup"', section)
-        self.assertIn("data-copy-raw", section)
-        self.assertIn('data-ready="0"', section)
-        self.assertIn("function copyText", html)
-        self.assertIn("function fallbackCopy", html)
-        self.assertIn('id="copyStatus"', html)
-        self.assertIn("getElementById(key)", html)
-        self.assertIn("textContent", section)
-        for sentence in (
-            "You are my working assistant. Your job is the work below. Do not interview me or ask a list of setup questions. If one thing is truly blocking, name it in a single sentence, then continue with what you have.",
-            "What I want done:",
-            "How to work:",
-            "Stay on that job.",
-            "Turn it into a result I can use, not a plan or a quiz.",
-            "Use only what I wrote here and what I paste in later. If you do not have a fact, say so. Do not invent access, accounts, clients, stats, or results.",
-            "Ask before you send a message, change a file, log into anything, or spend money.",
-            "Restate the job in one sentence, then do it.",
-            "1. Open Grok.",
-            "2. Paste the system prompt into Grok.",
-            "3. Try it on one real task.",
-            "4. Adjust whatever is off.",
-        ):
-            self.assertIn(sentence, section)
         for gone in (
+            "Build your first Grok prompt",
+            "Build my prompt",
+            "sp-build-want",
+            "sp-build-form",
+            "sp-build-outputs",
+            "sp-built-system",
+            "sp-built-setup",
+            "data-copy-raw",
+            "data-ready",
+            "You are my working assistant",
+            "Describe what you want done first.",
+            'class="builder"',
             "What does it do?",
             "Who is it for?",
             "What can it access?",
-            "Fill in all three fields",
-            "Fill in the fields",
-            "You are a helper",
-            "It updates as you type",
             "sp-build-does",
             "sp-build-who",
             "sp-build-access",
         ):
             self.assertNotIn(gone, html, gone)
-        builder = html.split('id="sp-prompt-builder"', 1)[1].split('id="sp-prompt-packs"', 1)[0]
-        self.assertNotIn("$149", builder)
-        self.assertNotIn("buy.stripe.com", builder)
-        for banned in (
-            "/ai-employee",
-            "/api/",
-            "Most people",
-            "Some people",
-            "There are certain",
-            "A lot of people",
-            "stop the scroll",
-            "\u2014",
-            "\u2013",
-        ):
-            self.assertNotIn(banned, section, banned)
-        self.assertIn('id="sp-cta"', html)
+        self.assertEqual(html.count('data-live-check="paid-offers-top-builder-removed-2026-11-29"'), 1)
+        self.assertLess(
+            html.index('data-live-check="paid-offers-top-builder-removed-2026-11-29"'),
+            html.index('id="business"'),
+        )
+        paid_ids = (
+            'id="sp-prompt-packs"',
+            'id="sp-packs-one-title"',
+            'id="sp-packs-each-title"',
+            'id="sp-packs-bundle-title"',
+            'class="pack-quiet"',
+            'id="agent-upgrade"',
+        )
+        free_ids = (
+            'id="business"',
+            'id="channel"',
+            'id="safety"',
+            'id="cheaper"',
+            'id="sp-free-starter"',
+        )
+        previous = html.index("<h1")
+        for marker in paid_ids + free_ids + ('id="sp-cta"',):
+            current = html.index(marker)
+            self.assertLess(previous, current, marker)
+            previous = current
+        for paid in ("One agent, $29", "Any three, $49", "Ready-to-Run AI Agents, $99"):
+            for marker in free_ids:
+                self.assertLess(html.index(paid), html.index(marker), paid + " before " + marker)
+        self.assertEqual(html.count('<ul class="pack-list">'), 1)
+        before_bundle = html.split('id="sp-packs-bundle-title"', 1)[0]
+        bundle = html.split('id="sp-packs-bundle-title"', 1)[1].split('id="agent-upgrade"', 1)[0]
+        self.assertNotIn('<ul class="pack-list">', before_bundle)
+        self.assertNotIn('<ul class="pack-list">', html.split('id="agent-upgrade"', 1)[1])
+        self.assertIn('<ul class="pack-list">', bundle)
+        self.assertLess(
+            bundle.index('<ul class="pack-list">'),
+            bundle.index('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"'),
+        )
+        self.assertIn('class="pack-quiet"', bundle)
+        self.assertIn("Pay $149 and get started", bundle)
+        self.assertIn('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"', bundle)
+        self.assertLess(
+            bundle.index('href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802"'),
+            bundle.index('class="pack-quiet"'),
+        )
+        self.assertNotIn("Starter pack, free", bundle)
+        self.assertNotIn('id="business"', bundle)
+        hrefs = re.findall(r'href="(https://buy\.stripe\.com/[^"]+)"', html)
+        self.assertEqual(hrefs, [
+            "https://buy.stripe.com/cNi5kEb5936G0A41DH6g804",
+            "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803",
+            "https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802",
+            "https://buy.stripe.com/cNicN6c9d7mWfuY8256g801",
+            "https://buy.stripe.com/cNicN6c9d7mWfuY8256g801",
+        ])
+        self.assertIn(
+            'href="/downloads/free-gmail-starter.md">Get the free starter pack</a>',
+            html,
+        )
+        self.assertNotIn("Any two", html)
+        self.assertNotIn("Get any two", html)
+        self.assertNotIn('id="adminBar"', html)
+        self.assertIn("window.__ADMIN__=false", html)
+        self.assertNotIn("window.__ADMIN__=true", html)
+        self.assertIn("function copyText", html)
+        self.assertEqual(len(re.findall(r'data-copy-for="sp_\d+_text"', html)), 12)
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
         self.assertIn("Want these set up with you?", cta)
         self.assertIn("Pay $149 and get started", cta)
         self.assertIn('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"', cta)
-        self.assertIn("Book a Lucid Marketing call", cta)
-        self.assertIn('href="/book?type=agent"', cta)
-        self.assertIn('href="/book?type=audit"', cta)
-        self.assertIn("pay-149", cta)
-        self.assertNotIn("buy.stripe.com", builder)
 
     def test_homepage_and_scorecards_only_claim_meta_metrics(self):
         """Removed call, conversation, nurture, and appointment metrics stay out.
@@ -1185,6 +1200,8 @@ class AuditFixesTests(unittest.TestCase):
             body = self.client.get(path).get_data(as_text=True)
             self.assertNotIn('id="adminBar"', body, path)
             self.assertNotIn('href="/admin/', body, path)
+            self.assertIn("window.__ADMIN__=false", body, path)
+            self.assertNotIn("window.__ADMIN__=true", body, path)
         with self.client.session_transaction() as sess:
             sess["admin"] = True
         for path in ("/", "/hub", "/starter-prompts"):
