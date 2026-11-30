@@ -17,6 +17,8 @@ Environment variables (set these on Render → Environment):
   STRIPE_PRICE_ID_29 : Price id for the one-pack checkout. Optional.
   STRIPE_PRICE_ID_49 : Price id for the any-three checkout. A paid session with only the two dropdowns still delivers those two.
   STRIPE_PRICE_ID_99 : Price id for the ten-pack checkout.
+  STRIPE_PRICE_ID_UPGRADE_50 : Price id for the $50 upgrade from a paid $49. Optional.
+  STRIPE_PRICE_ID_UPGRADE_70 : Price id for the $70 upgrade from a paid $29. Optional.
 """
 import os
 import re
@@ -355,9 +357,63 @@ def hub_html_redirect():
     return redirect("/hub")
 
 
+_UPGRADE_NOTICES = None
+
+
+def _upgrade_notices():
+    global _UPGRADE_NOTICES
+    if _UPGRADE_NOTICES is None:
+        _UPGRADE_NOTICES = {
+            prompt_pack_fulfillment.MSG_UPGRADE_EMAIL,
+            prompt_pack_fulfillment.MSG_UPGRADE_OWNED,
+            prompt_pack_fulfillment.MSG_UPGRADE_NONE,
+            prompt_pack_fulfillment.MSG_UPGRADE_UNAVAILABLE,
+            prompt_pack_fulfillment.MSG_UPGRADE_RETRY,
+            "Your session expired. Please refresh the page and try again.",
+            "Please try again in a few minutes.",
+        }
+    return _UPGRADE_NOTICES
+
+
+def _upgrade_notice(message):
+    if message in _upgrade_notices():
+        session["upgrade_notice"] = message
+    return redirect("/starter-prompts#agent-upgrade", code=303)
+
+
 @app.route("/starter-prompts")
 def starter_prompts():
-    return render_page("prompts")
+    if not session.get("ai_csrf"):
+        session["ai_csrf"] = secrets.token_urlsafe(32)
+    notice = session.pop("upgrade_notice", "")
+    if notice not in _upgrade_notices():
+        notice = ""
+    resp = render_page("prompts")
+    html = resp.get_data(as_text=True)
+    html = html.replace("__UPGRADE_CSRF__", _esc(session.get("ai_csrf") or ""))
+    block = ""
+    if notice:
+        block = '<p class="upgrade-note" role="status">%s</p>' % _esc(notice)
+    html = html.replace("__UPGRADE_NOTICE__", block)
+    resp.set_data(html)
+    return resp
+
+
+@app.route("/starter-prompts/upgrade", methods=["POST"])
+def starter_prompts_upgrade():
+    if not rate_ok("upgrade", client_ip(), 8, 900):
+        return _upgrade_notice("Please try again in a few minutes.")
+    if not _ai_csrf_ok(request.form.get("csrf")):
+        return _upgrade_notice("Your session expired. Please refresh the page and try again.")
+    email = prompt_pack_fulfillment.normalize_email(request.form.get("email") or "")
+    if not email:
+        return _upgrade_notice(prompt_pack_fulfillment.MSG_UPGRADE_EMAIL)
+    if not rate_ok("upgrade-email", email, 5, 900):
+        return _upgrade_notice("Please try again in a few minutes.")
+    result = prompt_pack_fulfillment.prepare_upgrade(email)
+    if result.url.startswith("https://checkout.stripe.com/"):
+        return redirect(result.url, code=303)
+    return _upgrade_notice(result.message or prompt_pack_fulfillment.MSG_UPGRADE_RETRY)
 
 
 @app.route("/prompt-pack-drafts")

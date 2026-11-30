@@ -21,3 +21,7 @@ services:
         sync: false
       - key: STRIPE_PRICE_ID_99
         sync: false
+      - key: STRIPE_PRICE_ID_UPGRADE_50
+        sync: false
+      - key: STRIPE_PRICE_ID_UPGRADE_70
+        sync: false
