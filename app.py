@@ -399,6 +399,17 @@ def starter_prompts():
     return resp
 
 
+@app.route("/downloads/free-gmail-starter.md")
+def free_gmail_starter_download():
+    """Public free starter file. Paid catalog files stay on their own routes."""
+    path = os.path.join(BASE, "downloads", "free-gmail-starter.md")
+    with open(path, "rb") as handle:
+        body = handle.read()
+    resp = Response(body, mimetype="text/markdown")
+    resp.headers["Content-Disposition"] = 'attachment; filename="free-gmail-starter.md"'
+    return resp
+
+
 @app.route("/starter-prompts/upgrade", methods=["POST"])
 def starter_prompts_upgrade():
     if not rate_ok("upgrade", client_ip(), 8, 900):

@@ -115,7 +115,9 @@ class PromptPackDraftTests(unittest.TestCase):
         )
         review = packs.split('class="review-link"', 1)[1].split("</p>", 1)[0]
         self.assertNotIn("download", review.lower())
-        self.assertNotIn(".md", packs)
+        self.assertIn('href="/downloads/free-gmail-starter.md"', packs)
+        self.assertEqual(packs.count(".md"), 1)
+        self.assertNotIn("gmail-manager-pack.md", packs)
         self.assertNotIn("/prompt-pack-drafts/", packs)
         self.assertEqual(packs.count("Checkout is not linked yet."), 0)
         self.assertEqual(html.count('data-live-check="sp-pack-checkout-linked"'), 1)
@@ -125,7 +127,8 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertLess(packs.index(">Get one</a>"), packs.index(">Get any three</a>"))
         self.assertLess(packs.index(">Get any three</a>"), packs.index(">Ready-to-Run AI Agents</a>"))
         self.assertEqual(html.count('data-live-check="agent-one-29-2026-11-29"'), 1)
-        self.assertIn("On this page. No download file yet.", packs)
+        self.assertNotIn("No download file yet.", packs)
+        self.assertEqual(html.count('data-live-check="free-gmail-starter-download-2026-11-29"'), 1)
         self.assertIn(">Get the free starter pack</a>", packs)
         self.assertIn("One agent, $29", packs)
         self.assertIn(
