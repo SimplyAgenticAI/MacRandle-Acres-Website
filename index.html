@@ -251,6 +251,11 @@ footer .ftag{font-family:'Inter',system-ui,sans-serif;font-style:italic;color:va
 footer .fvals{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,244,236,.6);margin-bottom:8px}
 footer .loc{color:rgba(246,244,236,.7);font-size:14px;margin-bottom:6px}
 footer small{color:rgba(246,244,236,.5);font-size:12.5px}
+.foot-admin{margin-top:18px}
+.foot-admin a{display:inline-flex;align-items:center;gap:7px;color:rgba(246,244,236,.45);font-size:11.5px;font-weight:700;
+ letter-spacing:.14em;text-transform:uppercase;text-decoration:none;border:1px solid rgba(246,244,236,.16);
+ padding:7px 15px;border-radius:9px}
+.foot-admin a:hover{color:var(--gold-l);border-color:rgba(224,184,98,.45)}
 footer .alice-call{display:inline-block;margin:12px 0;padding:4px 0;color:var(--gold-l);font-weight:700;font-size:15.5px;line-height:1.45;border-bottom:1px solid rgba(224,184,98,.55)}
 footer .alice-call:hover{color:var(--cream)}
 .foot-social{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;margin:0 0 16px}
@@ -287,32 +292,42 @@ body.editing .qcard p,body.editing .qcard .q-by{min-height:1.4em}
 .reveal.d1{transition-delay:.08s}.reveal.d2{transition-delay:.16s}.reveal.d3{transition-delay:.24s}
 
 /* ---- Admin editor ---- */
-#adminBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:200;display:none;
- align-items:center;gap:9px;background:rgba(26,59,45,.97);color:var(--cream);padding:10px 14px;border-radius:14px;
- box-shadow:0 16px 40px rgba(0,0,0,.42);border:1px solid rgba(224,184,98,.35);font-family:'Inter',sans-serif;font-size:13px}
+#adminBar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:200;display:none;align-items:center;justify-content:center;
+ flex-wrap:wrap;gap:8px;width:min(1280px,calc(100% - 24px));max-width:calc(100% - 24px);box-sizing:border-box;background:rgba(26,59,45,.97);
+ color:var(--cream);padding:10px 12px;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.42);
+ border:1px solid rgba(224,184,98,.35);font-family:'Inter',sans-serif;font-size:13px;overflow-x:auto}
 #adminBar.show{display:flex}
 body.editing #adminBar{display:none}
-#adminBar .ab-dot{width:8px;height:8px;border-radius:50%;background:#e0b862;box-shadow:0 0 8px #e0b862}
-#adminBar .ab-lbl{font-weight:700;letter-spacing:.04em;margin-right:4px;white-space:nowrap}
+#adminBar .ab-dot{width:8px;height:8px;border-radius:50%;background:#e0b862;box-shadow:0 0 8px #e0b862;flex:0 0 auto}
+#adminBar .ab-lbl{font-weight:700;letter-spacing:.04em;margin-right:4px;white-space:nowrap;flex:0 0 auto}
 #adminBar button,.ab-logout{font-family:inherit;font-weight:700;font-size:13px;border-radius:9px;padding:8px 14px;
- border:1px solid transparent;cursor:pointer;text-decoration:none}
+ border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap;flex:0 0 auto}
 .ab-edit{background:#e0b862;color:#2a2005}
 .ab-logout{background:transparent;border:1px solid rgba(246,244,236,.3);color:var(--cream)}
 
 /* Editing banner (top), the clear Save / Discard controls */
 #editBanner{position:fixed;left:0;right:0;top:0;z-index:220;display:none;align-items:center;justify-content:space-between;
- gap:14px;padding:9px 18px;background:linear-gradient(90deg,#234F3D,#1a3b2d);color:var(--cream);
+ flex-wrap:wrap;gap:10px;padding:9px 18px;background:linear-gradient(90deg,#234F3D,#1a3b2d);color:var(--cream);
  border-bottom:2px solid var(--gold);box-shadow:0 6px 22px rgba(0,0,0,.3);font-family:'Inter',sans-serif}
 body.editing #editBanner{display:flex}
 body.editing{padding-top:54px}
 body.editing .nav{top:54px}
-#editBanner .eb-msg{display:flex;align-items:center;gap:9px;font-size:13.5px;min-width:0}
+#editBanner .eb-msg{display:flex;align-items:center;gap:9px;font-size:13.5px;min-width:0;flex:1 1 220px}
 #editBanner .eb-msg b{color:#fff}
 #editBanner .eb-pen{color:var(--gold-l);font-size:16px;flex:0 0 auto}
 #editBanner .eb-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#editBanner .eb-actions{display:flex;gap:9px;align-items:center;flex:0 0 auto}
-#editBanner button{font-family:inherit;font-weight:700;font-size:13.5px;border-radius:9px;padding:10px 18px;
- border:1px solid transparent;cursor:pointer}
+#editBanner .eb-actions{display:flex;gap:9px;align-items:center;flex:1 1 280px;flex-wrap:wrap;justify-content:flex-end}
+#editBanner button,a.eb-logout{font-family:inherit;font-weight:700;font-size:13.5px;border-radius:9px;padding:10px 18px;
+ border:1px solid transparent;cursor:pointer;white-space:nowrap}
+a.eb-logout{background:transparent;border:1px solid rgba(246,244,236,.35);color:var(--cream);text-decoration:none}
+a.eb-logout:hover{background:rgba(255,255,255,.1)}
+@media(max-width:720px){
+ #editBanner{align-items:stretch;padding:8px 12px}
+ #editBanner .eb-actions{justify-content:flex-start}
+ #editBanner button,a.eb-logout{padding:8px 12px;font-size:13px}
+ body.editing{padding-top:168px}
+ body.editing .nav{top:168px}
+}
 .eb-save{background:var(--gold-l);color:#2a2005;box-shadow:0 4px 14px rgba(224,184,98,.4);animation:savePulse 2s ease-in-out infinite}
 .eb-save:hover{background:#fff}
 @keyframes savePulse{0%,100%{box-shadow:0 4px 14px rgba(224,184,98,.35)}50%{box-shadow:0 0 20px 3px rgba(224,184,98,.62)}}
@@ -917,6 +932,7 @@ footer{position:relative}
   <small>© <span id="yr"></span> <span data-edit="foot_copy_v7">MacRandle Acres · Jeff Randle, Growth Partner. Helping businesses remove friction from growth.</span></small>
   <div class="foot-hub"><a href="/hub.html">🍃 Explore Jeff Randle's Landing Page <span class="fh-arr">↗</span></a></div>
   <div style="margin-top:12px"><a href="/starter-prompts" style="color:rgba(246,244,236,.5);font-size:12px">Free AI Starter Prompts</a> <span style="color:rgba(246,244,236,.35);margin:0 6px">·</span> <a href="/privacy" style="color:rgba(246,244,236,.5);font-size:12px">Privacy</a> <span style="color:rgba(246,244,236,.35);margin:0 6px">·</span> <a href="/terms" style="color:rgba(246,244,236,.5);font-size:12px">Terms</a></div>
+  <div class="foot-admin"><a href="/admin/login?next=/">Admin sign-in</a></div>
  </div>
 </footer>
 
@@ -937,7 +953,7 @@ footer{position:relative}
  <a class="ab-logout" href="/admin/ai-employees">🤖 AI setups</a>
  <a class="ab-logout" href="/admin/subscribers">✉️ Emails</a>
  <a class="ab-logout" href="/admin/settings">⚙️ Settings</a>
- <a class="ab-logout" href="/admin/logout">Log out</a>
+ <a class="ab-logout" href="/admin/logout?next=/">Log out</a>
 </div>
 <div id="editBanner">
  <div class="eb-msg"><span class="eb-pen">✎</span><span class="eb-txt"><b>Editing mode</b>, click any text to change it. Not live until you save.</span></div>

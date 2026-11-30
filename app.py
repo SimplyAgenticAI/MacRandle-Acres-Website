@@ -311,10 +311,13 @@ def tracking_head():
 
 
 _ADMIN_BAR_RE = re.compile(r'[ \t]*<div id="adminBar"[^>]*>.*?</div>\n?', re.S)
+_ADMIN_LOGIN_RE = re.compile(
+    r'[ \t]*<div class="foot-admin"[^>]*>.*?</div>\n?', re.S)
 _PROMPTS_EDITOR_BANNER_RE = re.compile(
     r'[ \t]*<!--admin-editor-start-->.*?<!--admin-editor-end-->\n?', re.S)
 _PROMPTS_EDITOR_SCRIPT_RE = re.compile(
     r'[ \t]*<script id="admin-editor">.*?</script>\n?', re.S)
+_PUBLIC_LOGOUT_NEXT = {"main": "/", "hub": "/hub", "prompts": "/starter-prompts"}
 
 
 def render_page(page):
@@ -330,6 +333,15 @@ def render_page(page):
             # signed-in admin. Visitors do not receive that text.
             html = _PROMPTS_EDITOR_BANNER_RE.sub("", html, count=1)
             html = _PROMPTS_EDITOR_SCRIPT_RE.sub("", html, count=1)
+    else:
+        # The bottom bar hides while editing, so Log out also lives in the
+        # banner. The public sign-in link is only for logged-out visitors.
+        html = _ADMIN_LOGIN_RE.sub("", html, count=1)
+        nxt = _PUBLIC_LOGOUT_NEXT.get(page, "/")
+        logout = ('<a class="eb-logout ab-logout" href="/admin/logout?next=%s">Log out</a>'
+                  % nxt)
+        html = html.replace('<div class="eb-actions">',
+                            '<div class="eb-actions">' + logout, 1)
     payload = json.dumps(load_content(page), ensure_ascii=False).replace("</", "<\\/")
     inject = ("<script>window.__ADMIN__=%s;window.__CONTENT__=%s;window.__PAGE__=%s;</script>"
               % ("true" if is_admin else "false", payload, json.dumps(page)))
@@ -504,6 +516,31 @@ def _safe_next(value):
     return value if (isinstance(value, str) and re.match(r"^/[A-Za-z0-9/_-]*$", value)) else "/"
 
 
+def _admin_tool_page(html, nxt="/"):
+    """Keep a visible Log out on every signed-in admin tool page."""
+    nxt = _safe_next(nxt)
+    style = (
+        "<style>.admin-session{position:fixed;right:12px;bottom:12px;z-index:1000}"
+        "body{padding-bottom:72px}"
+        ".admin-session a{display:inline-block;background:#1a3b2d;color:#f6f4ec;"
+        "font-family:Inter,system-ui,sans-serif;font-weight:700;font-size:13px;"
+        "line-height:1;text-decoration:none;border:1px solid rgba(224,184,98,.7);"
+        "border-radius:9px;padding:9px 14px;box-shadow:0 8px 22px rgba(0,0,0,.28)}"
+        ".admin-session a:hover{background:#234F3D}</style>"
+    )
+    bar = '<div class="admin-session"><a href="/admin/logout?next=%s">Log out</a></div>' % nxt
+    if "</head>" in html:
+        html = html.replace("</head>", style + "</head>", 1)
+    else:
+        html = style + html
+    matched = re.search(r"<body[^>]*>", html, re.I)
+    if matched:
+        html = html[:matched.end()] + bar + html[matched.end():]
+    else:
+        html += bar
+    return html
+
+
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
     nxt = _safe_next(request.values.get("next"))
@@ -638,7 +675,7 @@ def admin_scorecards():
     html = (BUILDER_HTML.replace("__ROWS__", rows).replace("__FIELDS__", fields)
             .replace("__GUIDE__", guide)
             .replace("__METRIC_KEYS__", json.dumps([m[0] for m in SCORE_METRICS])))
-    return Response(html, mimetype="text/html")
+    return Response(_admin_tool_page(html, "/"), mimetype="text/html")
 
 
 @app.route("/api/scorecard", methods=["POST"])
@@ -930,7 +967,7 @@ def admin_analytics():
             .replace("__LAST7__", str(last7)).replace("__BARS__", bars)
             .replace("__PAGES__", rows(pages)).replace("__REFS__", rows(refs))
             .replace("__MOB__", str(devs.get("mobile", 0))).replace("__DESK__", str(devs.get("desktop", 0))))
-    return Response(html, mimetype="text/html")
+    return Response(_admin_tool_page(html, "/"), mimetype="text/html")
 
 
 ANALYTICS_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
@@ -1133,7 +1170,9 @@ def admin_leads():
                   phone, _esc(r.get("t", "")[:16].replace("T", " ")), ans)
     if not cards:
         cards = "<div style='opacity:.5;padding:24px 4px'>No leads yet. They'll appear here the moment someone submits the Growth Audit form.</div>"
-    return Response(LEADS_HTML.replace("__COUNT__", str(len(v))).replace("__CARDS__", cards), mimetype="text/html")
+    return Response(_admin_tool_page(
+        LEADS_HTML.replace("__COUNT__", str(len(v))).replace("__CARDS__", cards), "/"),
+        mimetype="text/html")
 
 
 LEADS_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
@@ -1425,7 +1464,7 @@ def admin_subscribers():
             _esc((rec.get("t") or "").replace("T", " ")[:16]))
     if not rows:
         rows = "<li class='empty'>No email signups yet.</li>"
-    return Response(SUBSCRIBERS_HTML.replace("__ROWS__", rows), mimetype="text/html")
+    return Response(_admin_tool_page(SUBSCRIBERS_HTML.replace("__ROWS__", rows), "/"), mimetype="text/html")
 
 
 SUBSCRIBERS_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
@@ -1920,7 +1959,7 @@ def admin_bookings():
                  _esc(b.get("email", "")), _esc(b.get("phone", "")), sms_cell, join_html, _esc(gl), _esc(b.get("slot", "")))
     if not rows:
         rows = "<tr><td colspan=6 style='opacity:.5'>No calls booked yet.</td></tr>"
-    return Response(BOOKINGS_HTML.replace("__ROWS__", rows), mimetype="text/html")
+    return Response(_admin_tool_page(BOOKINGS_HTML.replace("__ROWS__", rows), "/"), mimetype="text/html")
 
 
 @app.route("/admin/smtp-test")
@@ -1934,7 +1973,8 @@ def admin_smtp_test():
     port = os.getenv("SMTP_PORT", "587").strip()
     frm = os.getenv("SMTP_FROM", "").strip() or user
     ssl_env = os.getenv("SMTP_SSL", "").strip()
-    lines = ["MacRandle Acres - SMTP diagnostic",
+    lines = ["Log out: /admin/logout",
+             "MacRandle Acres - SMTP diagnostic",
              "build: DIAG-v4 (space-strip + dual-port)",
              "=" * 40,
              "SMTP_HOST   = %r" % host,
@@ -1996,7 +2036,8 @@ def admin_reminders_run():
     smtp_on = bool(os.getenv("SMTP_HOST", "").strip() and os.getenv("SMTP_PASS", "").strip())
     msg = ("Reminder check ran. Sent %d reminder email(s) this pass.\n"
            "(Reminders also run automatically every ~5 minutes while the site is awake.)\n"
-           "SMTP configured: %s") % (n, "yes" if smtp_on else "NO - reminders won't send until SMTP is set")
+           "SMTP configured: %s\n\nLog out: /admin/logout\n") % (
+               n, "yes" if smtp_on else "NO - reminders won't send until SMTP is set")
     return Response(msg, mimetype="text/plain")
 
 
@@ -2427,7 +2468,8 @@ def _audit_progress(a):
 def admin_audits_debug():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/audits")
-    lines = ["AUDITS PERSISTENCE DEBUG", "=" * 30,
+    lines = ["Log out: /admin/logout",
+             "AUDITS PERSISTENCE DEBUG", "=" * 30,
              "PERSISTENT STORAGE = %s" % ("YES - survives updates" if DATA_IS_PERSISTENT
                                           else "NO - TEMPORARY, wiped on every update (a disk must be mounted)"),
              "DATA_DIR env = %r" % os.getenv("DATA_DIR", ""),
@@ -2481,7 +2523,7 @@ def admin_settings():
         status = "<div class='no'>No API key set yet. Paste one below to turn on the &ldquo;Optimize notes with AI&rdquo; button.</div>"
     saved = "<div class='flash'>Saved &#10003;</div>" if request.args.get("saved") else ""
     html = SETTINGS_HTML.replace("__STATUS__", status).replace("__FLASH__", saved)
-    return Response(html, mimetype="text/html")
+    return Response(_admin_tool_page(html, "/"), mimetype="text/html")
 
 
 @app.route("/admin/settings/ai-key", methods=["POST"])
@@ -2556,7 +2598,7 @@ def admin_audits():
                  p["pct"], p["pct"], flag, _esc(a.get("id", "")), _esc(a.get("id", "")))
     if not rows:
         rows = "<tr><td colspan=4 style='opacity:.5'>No audits yet. Create your first one above.</td></tr>"
-    return Response(AUDITS_LIST_HTML.replace("__ROWS__", rows), mimetype="text/html")
+    return Response(_admin_tool_page(AUDITS_LIST_HTML.replace("__ROWS__", rows), "/"), mimetype="text/html")
 
 
 @app.route("/admin/audits/new", methods=["POST"])
@@ -2593,6 +2635,7 @@ def admin_audit_view(aid):
     html = (AUDIT_HTML.replace("__SECTIONS__", sections)
             .replace("__AUDIT__", payload).replace("__AID__", _esc(aid))
             .replace("__SHAREURL__", _esc(share_url)).replace("__PERSISTBANNER__", banner))
+    html = _admin_tool_page(html, "/")
     resp = Response(html, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return resp
@@ -3394,7 +3437,7 @@ def admin_projects():
                  _esc(r.get("dream", "") or "—").replace("\n", "<br>"))
     if not rows:
         rows = "<p class='empty'>No design inquiries yet.</p>"
-    return Response(PROJECTS_HTML.replace("__ROWS__", rows), mimetype="text/html")
+    return Response(_admin_tool_page(PROJECTS_HTML.replace("__ROWS__", rows), "/"), mimetype="text/html")
 
 
 DESIGN_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
@@ -4358,7 +4401,7 @@ def admin_ai_employees():
         )
     if not rows_html:
         rows_html = "<p class='empty'>No AI employee intakes yet.</p>"
-    return Response(AI_EMPLOYEES_HTML.replace("__ROWS__", rows_html), mimetype="text/html")
+    return Response(_admin_tool_page(AI_EMPLOYEES_HTML.replace("__ROWS__", rows_html), "/"), mimetype="text/html")
 
 
 AI_EMPLOYEES_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
