@@ -373,9 +373,10 @@ class PublicSiteTests(unittest.TestCase):
             "One agent to start with. A weekday Gmail summary that drafts replies and never sends them.",
             packs,
         )
-        self.assertIn('href="#sp-free-starter"', packs)
+        self.assertIn('href="/downloads/free-gmail-starter.md"', packs)
         self.assertIn(">Get the free starter pack</a>", packs)
-        self.assertIn("No download file yet.", packs)
+        self.assertNotIn("No download file yet.", packs)
+        self.assertEqual(html.count('data-live-check="free-gmail-starter-download-2026-11-29"'), 1)
         self.assertIn("One agent, $29", packs)
         self.assertIn(
             "Choose one of the ten listed. "
