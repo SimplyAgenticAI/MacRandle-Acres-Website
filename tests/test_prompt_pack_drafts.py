@@ -108,13 +108,9 @@ class PromptPackDraftTests(unittest.TestCase):
         packs = html.split('id="sp-prompt-packs"', 1)[1].split('id="sp-cta"', 1)[0]
         self.assertIn('data-live-check="sp-prompt-packs-draft"', packs)
         self.assertEqual(html.count('data-live-check="sp-prompt-packs-two-of-ten"'), 1)
-        self.assertIn(
-            '<a href="/prompt-pack-drafts">Owner title list</a>. '
-            "That page is an owner list of titles. The full recipes are not on that page.",
-            packs,
-        )
-        review = packs.split('class="review-link"', 1)[1].split("</p>", 1)[0]
-        self.assertNotIn("download", review.lower())
+        self.assertNotIn("Owner title list", html)
+        self.assertNotIn("/prompt-pack-drafts", html)
+        self.assertNotIn('class="review-link"', html)
         self.assertIn('href="/downloads/free-gmail-starter.md"', packs)
         self.assertEqual(packs.count(".md"), 1)
         self.assertNotIn("gmail-manager-pack.md", packs)
@@ -158,6 +154,15 @@ class PromptPackDraftTests(unittest.TestCase):
         self.assertNotIn('id="sp-prompt-builder"', html)
         self.assertNotIn("Build your first Grok prompt", html)
         self.assertEqual(html.count('data-live-check="paid-offers-top-builder-removed-2026-11-29"'), 1)
+        self.assertEqual(html.count('data-live-check="paid-offers-first-no-free-hero-2026-11-29"'), 1)
+        body = html.split("<body", 1)[1]
+        one = body.index("One agent, $29")
+        self.assertGreater(body.index('<h1 data-edit="sp_title">Free AI Starter Prompts</h1>'), one)
+        self.assertGreater(body.index("Remove Friction. Accelerate Growth."), one)
+        self.assertGreater(body.index("Eleven prompts I've used to grow a channel"), one)
+        self.assertNotIn("Owner title list", body)
+        self.assertGreater(body.index('id="business"'), one)
+        self.assertGreater(body.index('id="sp-free-starter"'), one)
         self.assertNotIn('id="adminBar"', html)
         self.assertIn("window.__ADMIN__=false", html)
         self.assertEqual(html.count('data-live-check="paid-offers-above-free-starter-2026-11-29"'), 1)

@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free AI Starter Prompts | Lucid Marketing, by MacRandle Acres</title>
-<meta name="description" content="Eleven free AI starter prompts from Lucid Marketing, by MacRandle Acres. Copy one for your website, posts, clients, or channel.">
+<title>Ready-to-Run AI Agents and Free Starter Prompts | Lucid Marketing, by MacRandle Acres</title>
+<meta name="description" content="Ready-to-Run AI Agents at $29, $49, and $99, plus eleven free AI starter prompts from Lucid Marketing, by MacRandle Acres.">
 <meta name="theme-color" content="#234F3D">
-<meta property="og:title" content="Free AI Starter Prompts | Lucid Marketing, by MacRandle Acres">
-<meta property="og:description" content="Eleven free AI starter prompts from Lucid Marketing, by MacRandle Acres. Copy one for your website, posts, clients, or channel.">
+<meta property="og:title" content="Ready-to-Run AI Agents and Free Starter Prompts | Lucid Marketing, by MacRandle Acres">
+<meta property="og:description" content="Ready-to-Run AI Agents at $29, $49, and $99, plus eleven free AI starter prompts from Lucid Marketing, by MacRandle Acres.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.macrandleacres.com/starter-prompts">
 <meta property="og:image" content="https://www.macrandleacres.com/og-v5.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Free AI Starter Prompts | Lucid Marketing, by MacRandle Acres">
-<meta name="twitter:description" content="Eleven free AI starter prompts from Lucid Marketing, by MacRandle Acres. Copy one for your website, posts, clients, or channel.">
+<meta name="twitter:title" content="Ready-to-Run AI Agents and Free Starter Prompts | Lucid Marketing, by MacRandle Acres">
+<meta name="twitter:description" content="Ready-to-Run AI Agents at $29, $49, and $99, plus eleven free AI starter prompts from Lucid Marketing, by MacRandle Acres.">
 <meta name="twitter:image" content="https://www.macrandleacres.com/og-v5.jpg">
 <link rel="canonical" href="https://www.macrandleacres.com/starter-prompts">
 <link rel="icon" href="/favicon.ico">
@@ -65,7 +65,7 @@ a{color:inherit;text-decoration:none}
 .nav-packs{font-weight:700;font-size:14px;color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .nav-packs:hover{color:var(--green-d)}
 .nav-packs:focus-visible{outline:2px solid var(--green);outline-offset:3px}
-.hero{text-align:center;padding:72px 0 18px}
+.hero{text-align:center;padding:42px 0 8px}
 .eyebrow{display:inline-block;font-family:'Inter',system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--green);padding:6px 15px;border:1px solid var(--bd);border-radius:100px;background:rgba(35,79,61,.05);margin-bottom:16px}
 .hero h1{font-size:clamp(36px,6vw,62px);font-weight:600;margin-bottom:12px;color:var(--green)}
 .tagline{font-family:'Fraunces',Georgia,serif;font-style:italic;font-weight:500;color:var(--gold-d);font-size:clamp(18px,2.4vw,24px);margin-bottom:16px}
@@ -96,12 +96,17 @@ section{padding:28px 0}
 .save-box p + p{margin-top:12px}
 .waste{margin-top:16px}
 .copy-btn.copied{background:var(--grad-green);color:var(--cream);box-shadow:0 8px 20px rgba(35,79,61,.28)}
-.packs{padding:8px 0 4px}
+.packs{padding:22px 0 8px}
 .packs .sec-head{margin:28px 0 16px}
 .packs .wrap > .sec-head:first-child{margin-top:0}
-.packs .review-link{margin:0 0 4px;font-size:14px;line-height:1.5;color:var(--ink2)}
-.packs .review-link a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.packs .wrap > .review-link + .sec-head{margin-top:16px}
+.offer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.offer{background:var(--card);border:1px solid var(--bd-soft);border-radius:18px;padding:22px 20px 20px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;min-width:0}
+.offer .sec-head{margin:0 0 10px}
+.offer .sec-head h2{font-size:clamp(24px,2.5vw,32px)}
+.offer .intro{margin:0;flex:1 1 auto}
+.offer:not(.offer-bundle) .intro{min-height:6.8em}
+.offer .pack-actions{margin-top:auto;padding-top:16px}
+.offer-upgrade{grid-column:1 / -1;margin-top:2px}
 .packs .intro{color:var(--ink2);font-size:17px;margin:0 0 16px}
 .packs .pack-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
 .packs .pack-soon{margin:0;color:var(--ink3);font-size:13.5px;font-weight:600}
@@ -169,6 +174,9 @@ body.editing [data-edit]:hover{outline-color:var(--gold);background:rgba(199,154
 body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199,154,59,.09)}
 #adminToast{position:fixed;right:20px;bottom:88px;z-index:230;background:#234F3D;color:#fff;padding:11px 16px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none;box-shadow:var(--shadow);max-width:min(360px,86vw)}
 #adminToast.show{opacity:1;transform:none}
+@media(max-width:800px){
+ .offer-grid{grid-template-columns:1fr}
+}
 @media(max-width:640px){
  .nav-in{min-height:64px;padding:10px 16px;gap:8px 12px}
  .brand-hub{display:none}
@@ -177,7 +185,8 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
  .nav-packs,.nav-audit{font-size:14px;padding:8px 0}
  .prompt-top{flex-wrap:wrap}
  .copy-btn{margin-left:auto}
- .hero{padding:48px 0 8px}
+ .offer-grid{grid-template-columns:1fr}
+ .hero{padding:32px 0 8px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
@@ -201,51 +210,47 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
  </div>
 </nav>
 
-<header class="hero">
- <div class="wrap">
-  <p class="eyebrow" data-edit="sp_from">From Lucid Marketing, by MacRandle Acres.</p>
-  <h1 data-edit="sp_title">Free AI Starter Prompts</h1>
-  <p class="tagline" data-edit="sp_tagline">Remove Friction. Accelerate Growth.</p>
-  <p class="lead" data-edit="sp_intro">Eleven prompts I've used to grow a channel, write posts, follow up with clients, fix a website, and keep Grok Bot safe. Copy one, paste it in, and let it do the looking for you.</p>
- </div>
-</header>
-
-<section class="packs" id="sp-prompt-packs" data-live-check="sp-prompt-packs-draft">
- <div class="wrap" data-live-check="paid-offers-top-builder-removed-2026-11-29">
-  <p class="review-link"><a href="/prompt-pack-drafts">Owner title list</a>. That page is an owner list of titles. The full recipes are not on that page.</p>
+<section class="packs" id="sp-prompt-packs" data-live-check="paid-offers-first-no-free-hero-2026-11-29">
+ <div class="wrap" data-live-check="sp-prompt-packs-draft">
+  <div data-live-check="paid-offers-top-builder-removed-2026-11-29">
   <div data-live-check="sp-prompt-packs-two-of-ten">
   <div data-live-check="sp-pack-checkout-linked">
-  <div data-live-check="agent-one-29-2026-11-29">
-  <div class="sec-head"><h2 id="sp-packs-one-title">One agent, $29</h2></div>
-  <p class="intro">Choose one of the ten listed. You run it in your own AI account. This is not the $149 setup call.</p>
-  <div class="pack-actions">
-   <a class="btn btn-gold" href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one</a>
-  </div>
-  </div>
-  <div class="sec-head"><h2 id="sp-packs-each-title">Any three, $49</h2></div>
-  <p class="intro">Choose any three of the ten listed. You run them in your own AI account. This is not the $149 setup call.</p>
-  <div class="pack-actions">
-   <a class="btn btn-gold" href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three</a>
-  </div>
-  <div class="sec-head"><h2 id="sp-packs-bundle-title" data-live-check="ready-to-run-ai-agents-names">Ready-to-Run AI Agents, $99</h2></div>
-  <ul class="pack-list">
-   <li>Gmail Manager</li>
-   <li>LinkedIn Manager</li>
-   <li>TikTok Manager</li>
-   <li>Meta Manager</li>
-   <li>YouTube Manager</li>
-   <li>Skool Manager</li>
-   <li>Graphics Manager (GPT Manager)</li>
-   <li>Stripe Manager</li>
-   <li>GoHighLevel Manager</li>
-   <li>Google Business Manager</li>
-  </ul>
-  <p class="intro">All ten. You run them in your own AI account.</p>
-  <div class="pack-actions">
-   <a class="btn btn-gold" href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>
-  </div>
-  <p class="pack-quiet">Still want help setting it up? <a class="pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener">Pay $149 and get started</a></p>
-  <div id="agent-upgrade" class="pack-upgrade" data-live-check="agent-upgrade-2026-11-29">
+  <div class="offer-grid">
+  <article class="offer" data-live-check="agent-one-29-2026-11-29">
+   <div class="sec-head"><h2 id="sp-packs-one-title">One agent, $29</h2></div>
+   <p class="intro">Choose one of the ten listed. You run it in your own AI account. This is not the $149 setup call.</p>
+   <div class="pack-actions">
+    <a class="btn btn-gold" href="https://buy.stripe.com/cNi5kEb5936G0A41DH6g804" target="_blank" rel="noopener">Get one</a>
+   </div>
+  </article>
+  <article class="offer">
+   <div class="sec-head"><h2 id="sp-packs-each-title">Any three, $49</h2></div>
+   <p class="intro">Choose any three of the ten listed. You run them in your own AI account. This is not the $149 setup call.</p>
+   <div class="pack-actions">
+    <a class="btn btn-gold" href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener">Get any three</a>
+   </div>
+  </article>
+  <article class="offer offer-bundle">
+   <div class="sec-head"><h2 id="sp-packs-bundle-title" data-live-check="ready-to-run-ai-agents-names">Ready-to-Run AI Agents, $99</h2></div>
+   <ul class="pack-list">
+    <li>Gmail Manager</li>
+    <li>LinkedIn Manager</li>
+    <li>TikTok Manager</li>
+    <li>Meta Manager</li>
+    <li>YouTube Manager</li>
+    <li>Skool Manager</li>
+    <li>Graphics Manager (GPT Manager)</li>
+    <li>Stripe Manager</li>
+    <li>GoHighLevel Manager</li>
+    <li>Google Business Manager</li>
+   </ul>
+   <p class="intro">All ten. You run them in your own AI account.</p>
+   <div class="pack-actions">
+    <a class="btn btn-gold" href="https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802" target="_blank" rel="noopener">Ready-to-Run AI Agents</a>
+   </div>
+   <p class="pack-quiet">Still want help setting it up? <a class="pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener">Pay $149 and get started</a></p>
+  </article>
+  <div id="agent-upgrade" class="pack-upgrade offer-upgrade" data-live-check="agent-upgrade-2026-11-29">
    <p>Already paid for one or any three? Enter the email from that checkout to upgrade to all ten.</p>
    <p>This is not the $149 setup call.</p>
    __UPGRADE_NOTICE__
@@ -258,8 +263,19 @@ body.editing [data-edit]:focus{outline:2px solid var(--gold);background:rgba(199
   </div>
   </div>
   </div>
+  </div>
+  </div>
  </div>
 </section>
+
+<header class="hero">
+ <div class="wrap">
+  <p class="eyebrow" data-edit="sp_from">From Lucid Marketing, by MacRandle Acres.</p>
+  <h1 data-edit="sp_title">Free AI Starter Prompts</h1>
+  <p class="tagline" data-edit="sp_tagline">Remove Friction. Accelerate Growth.</p>
+  <p class="lead" data-edit="sp_intro">Eleven prompts I've used to grow a channel, write posts, follow up with clients, fix a website, and keep Grok Bot safe. Copy one, paste it in, and let it do the looking for you.</p>
+ </div>
+</header>
 
 <section id="business" aria-labelledby="biz-title">
  <div class="wrap">
