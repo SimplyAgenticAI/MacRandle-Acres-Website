@@ -18,16 +18,16 @@ DRAFT_LINE = "Draft for review. Not part of a live product yet."
 
 # sha256 of the attached files, so a rewritten pack fails even if the download matches disk.
 FILE_SHA256 = {
-    "gmail-manager-pack.md": "e22ac2e6a444ce655ac8b6b6a6d97045645171e3cb983c4e7fc68340f234d209",
-    "linkedin-manager-pack.md": "30aee2df5a7e19fa4d2c4dd3e12d865fb49033e519688866f1ef342426855ff4",
-    "tiktok-manager-pack.md": "25e324a04f36b7e0af775ab5de5466865e732a82faeb711afdde32808c03020f",
-    "meta-manager-pack.md": "1a34108b976d7cc8f2db319f9e6912e44cc282b4919d3590d9b423fa5309a8f1",
-    "youtube-manager-pack.md": "a4a1dddcd6430f80b0d2983d60df3bf30308a98343bbef190b4caa8e103a3286",
-    "skool-manager-pack.md": "44c34c85af38c72b7ab2cd46f49344634cfd8a4ef0c47c401d03ae011d0b5b67",
-    "gpt-manager-pack.md": "52226f437fdd87ffedb06bc5c892ba0a24e2a273f0db5b37b400fd7ebb1291b0",
-    "stripe-manager-pack.md": "b5d68988d7161ff2754c97d0c290510cf14c39620427d6979db7b2d45eb7e311",
-    "gohighlevel-manager-pack.md": "1be7b4c694cc788dc500e8aae29b08f5579d2782634b80d68e2d5c7f6f682339",
-    "google-business-manager-pack.md": "d2c843a1e432ed0d63be3ff2864478bcbb410a50d867a8369a6bb761417e98ad",
+    "gmail-manager-pack.md": "1246bc91b94e606887407b7cd2913aaa4a2761568a5093899430c9058881009f",
+    "linkedin-manager-pack.md": "2fe96359434353108bc60ab476d60c760910cccdfade494d8497a4072aceaaa3",
+    "tiktok-manager-pack.md": "adaf6cad4f5f28069905015189b10f1e0e1ded441f321980f7892356de6e49c9",
+    "meta-manager-pack.md": "2d87fe2a29a52269f783d4ec4b84f6418edc9adb0b338f3df4a9b7ea8caebaa7",
+    "youtube-manager-pack.md": "4cea58f9b744d5fffdc9e004ed19f6cc018ec8795f35c2b334d306d673436f4b",
+    "skool-manager-pack.md": "61fa9375b94ff234d3c1c6236cc60b8c04f9f9b8d28bd01341fb49d12c5592ee",
+    "gpt-manager-pack.md": "88391176c0b94ced038006d1b4c947f236bd370c91542cfbc1578292a87605e8",
+    "stripe-manager-pack.md": "56d1dd13671e38098309e3a66c9087a616c2c3ed448f6d9a10823abc3aa2c74c",
+    "gohighlevel-manager-pack.md": "cb1fb8cc975f19bfb732ee70b10248d3557eb86fe366694608a755dad2560505",
+    "google-business-manager-pack.md": "03c83c608bcbb6d84df3239077516fb3489698a8cb50112ebb99d2a80d643684",
 }
 
 
