@@ -511,6 +511,14 @@ class PublicSiteTests(unittest.TestCase):
         self.assertEqual(html.count("This is not the $149 setup call."), 1)
         self.assertIn("About $16 an agent.", html)
         self.assertIn("All ten for less than the price of four singles.", html)
+        css = html.split("<style>", 1)[1].split("</style>", 1)[0]
+        self.assertIn(
+            ".offer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:16px;row-gap:12px;align-items:start}",
+            css,
+        )
+        self.assertIn(".offer{background:var(--card);border:1px solid var(--bd-soft);border-radius:18px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;", css)
+        self.assertNotIn("subgrid", css)
+        self.assertNotIn("grid-row:span 4", css)
         self.assertIn('href="#sp-prompt-packs">Agents</a>', html)
         self.assertIn('href="#sp-free-prompts">Free prompts</a>', html)
         self.assertIn('href="#sp-packs-bundle-title">Get all ten, $99</a>', html)
