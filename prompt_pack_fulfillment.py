@@ -146,16 +146,74 @@ class StripeLookupError(Exception):
     """Checkout Session could not be read. The message never includes the secret."""
 
 
+ITEM_ONE = "One Ready-to-Run AI agent"
+ITEM_TWO = "Any two Ready-to-Run AI agents"
+ITEM_THREE = "Any three Ready-to-Run AI agents"
+ITEM_TEN = "All ten Ready-to-Run AI agents"
+ITEM_SETUP = "AI agent setup call"
+ITEM_CHECKOUT = "MacRandle Acres checkout"
+
+
 class Delivery(object):
-    def __init__(self, kind, message="", body=b"", filename=""):
+    def __init__(self, kind, message="", body=b"", filename="", purchase=None):
         self.kind = kind
         self.message = message
         self.body = body
         self.filename = filename
+        self.purchase = purchase
 
 
-def _error(message):
-    return Delivery("error", message=message)
+def _error(message, purchase=None):
+    return Delivery("error", message=message, purchase=purchase)
+
+
+def _dollars(cents, fallback):
+    """Whole dollars when the amount is exact, otherwise two decimal places."""
+    if isinstance(cents, int) and not isinstance(cents, bool):
+        amount = cents / 100.0
+    else:
+        amount = float(fallback)
+    if amount == int(amount):
+        return int(amount)
+    return round(amount, 2)
+
+
+def purchase_for_session(session, item_name, fallback):
+    """GA4 purchase fields for a paid Checkout Session. No secrets."""
+    if not isinstance(session, dict):
+        return None
+    currency = session.get("currency")
+    if not isinstance(currency, str) or len(currency) != 3:
+        currency = "usd"
+    txn = session.get("id")
+    if not isinstance(txn, str):
+        txn = ""
+    return {
+        "transaction_id": txn,
+        "item_name": item_name,
+        "value": _dollars(session.get("amount_total"), fallback),
+        "currency": currency.upper(),
+    }
+
+
+def describe_paid_checkout(session, price_29, price_49, price_99):
+    """Name a paid session that returned to the site, including non-pack payments."""
+    if not isinstance(session, dict) or session.get("payment_status") != "paid":
+        return None
+    prices = set(price_ids_of(session))
+    if price_29 and prices == {price_29}:
+        return purchase_for_session(session, ITEM_ONE, 29)
+    if price_49 and prices == {price_49}:
+        item = ITEM_THREE if _custom_field_present(session, THIRD_PACK_KEY) else ITEM_TWO
+        return purchase_for_session(session, item, 49)
+    if price_99 and prices == {price_99}:
+        return purchase_for_session(session, ITEM_TEN, 99)
+    amount = session.get("amount_total")
+    if isinstance(amount, int) and not isinstance(amount, bool) and _dollars(amount, 0) == 149:
+        return purchase_for_session(session, ITEM_SETUP, 149)
+    if isinstance(amount, int) and not isinstance(amount, bool) and amount > 0:
+        return purchase_for_session(session, ITEM_CHECKOUT, amount / 100.0)
+    return None
 
 
 def _live_secret(secret):
@@ -712,34 +770,36 @@ def prepare_upgrade(email):
 
 
 def _upgrade_delivery(session, secret, cfg):
-    if session.get("mode") != "payment":
-        return _error(MSG_NOT_CONFIRMED)
     only = _line_price_set(session)
     if only == {cfg.p70}:
         token = "29"
         expected = cfg.p29
+        purchase = purchase_for_session(session, ITEM_TEN, 70)
     elif only == {cfg.p50}:
         token = "49"
         expected = cfg.p49
+        purchase = purchase_for_session(session, ITEM_TEN, 50)
     else:
-        return _error(MSG_NOT_CONFIRMED)
+        return _error(MSG_NOT_CONFIRMED, purchase_for_session(session, ITEM_CHECKOUT, 0))
+    if session.get("mode") != "payment":
+        return _error(MSG_NOT_CONFIRMED, purchase)
     meta = _metadata(session)
     prior_id = (meta.get("prior_session_id") or "").strip()
     prior_token = (meta.get("prior_price") or "").strip()
     if prior_token != token or not expected or not _live_session_id(prior_id):
-        return _error(MSG_NOT_CONFIRMED)
+        return _error(MSG_NOT_CONFIRMED, purchase)
     if prior_id == (session.get("id") or ""):
-        return _error(MSG_NOT_CONFIRMED)
+        return _error(MSG_NOT_CONFIRMED, purchase)
     try:
         prior = fetch_checkout_session(prior_id, secret)
     except StripeLookupError:
-        return _error(MSG_NOT_CONFIRMED)
+        return _error(MSG_NOT_CONFIRMED, purchase)
     if not isinstance(prior, dict) or prior.get("livemode") is not True:
-        return _error(MSG_NOT_CONFIRMED)
+        return _error(MSG_NOT_CONFIRMED, purchase)
     if prior.get("payment_status") != "paid":
-        return _error(MSG_NOT_CONFIRMED)
+        return _error(MSG_NOT_CONFIRMED, purchase)
     if _line_price_set(prior) != {expected}:
-        return _error(MSG_NOT_CONFIRMED)
+        return _error(MSG_NOT_CONFIRMED, purchase)
     left = _payload_emails(session)
     right = _payload_emails(prior)
     customer = prior.get("customer")
@@ -753,8 +813,8 @@ def _upgrade_delivery(session, secret, cfg):
         if extra:
             left.add(extra)
     if not left or not right or not (left & right):
-        return _error(MSG_NOT_CONFIRMED)
-    return Delivery("zip", body=drafts.zip_bytes(drafts.FILES), filename=ZIP_ALL)
+        return _error(MSG_NOT_CONFIRMED, purchase)
+    return Delivery("zip", body=drafts.zip_bytes(drafts.FILES), filename=ZIP_ALL, purchase=purchase)
 
 
 def fulfill(session_id):
@@ -785,26 +845,27 @@ def fulfill(session_id):
     only = _line_price_set(session)
     if cfg.upgrades_ok() and only in ({cfg.p50}, {cfg.p70}):
         return _upgrade_delivery(session, secret, cfg)
+    purchase = describe_paid_checkout(session, price_29, price_49, price_99)
     prices = set(price_ids_of(session))
     pack_prices = {price for price in prices if price in known}
     if prices != pack_prices or len(pack_prices) != 1:
-        return _error(MSG_NOT_A_PACK)
+        return _error(MSG_NOT_A_PACK, purchase)
     if price_99 in pack_prices:
-        return Delivery("zip", body=drafts.zip_bytes(drafts.FILES), filename=ZIP_ALL)
+        return Delivery("zip", body=drafts.zip_bytes(drafts.FILES), filename=ZIP_ALL, purchase=purchase)
     if price_29 and price_29 in pack_prices:
         name = chosen_one_filename(session)
         if not name:
-            return _error(MSG_NEED_ONE)
-        return Delivery("zip", body=drafts.zip_bytes((name,)), filename=ZIP_ONE)
+            return _error(MSG_NEED_ONE, purchase)
+        return Delivery("zip", body=drafts.zip_bytes((name,)), filename=ZIP_ONE, purchase=purchase)
     if _custom_field_present(session, THIRD_PACK_KEY):
         names = chosen_three_filenames(session)
         if not names or len(names) != 3:
-            return _error(MSG_NEED_THREE)
-        return Delivery("zip", body=drafts.zip_bytes(names), filename=ZIP_THREE)
+            return _error(MSG_NEED_THREE, purchase)
+        return Delivery("zip", body=drafts.zip_bytes(names), filename=ZIP_THREE, purchase=purchase)
     names = chosen_filenames(session)
     if not names or len(names) != 2:
-        return _error(MSG_NEED_TWO)
-    return Delivery("zip", body=drafts.zip_bytes(names), filename=ZIP_TWO)
+        return _error(MSG_NEED_TWO, purchase)
+    return Delivery("zip", body=drafts.zip_bytes(names), filename=ZIP_TWO, purchase=purchase)
 
 
 def error_page(message):

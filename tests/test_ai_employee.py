@@ -426,7 +426,9 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertIn("Most popular", home)
         nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
         self.assertNotIn("Set up your AI agent, $149", nav)
-        self.assertNotIn("buy.stripe.com", nav)
+        self.assertIn("https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803", nav)
+        self.assertIn('data-live-check="home-nav-any-three-49"', nav)
+        self.assertNotIn("cNicN6c9d7mWfuY8256g801", nav)
         self.assertNotIn("AI Employee", nav)
         self.assertIn('href="/starter-prompts#sp-prompt-packs">AI Agents</a>', nav)
         self.assertEqual(nav.count(">AI Agents<"), 1)
@@ -444,7 +446,11 @@ class AiEmployeeTests(unittest.TestCase):
             'href="/starter-prompts" data-live-check="home-hero-see-ai-agents">See the AI agents</a>',
             home,
         )
-        self.assertNotIn("buy.stripe.com", home.split("<footer>", 1)[0].split('id="top"', 1)[1])
+        middle = home.split("<footer>", 1)[0].split('id="top"', 1)[1]
+        self.assertEqual(middle.count("https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"), 2)
+        self.assertNotIn("cNicN6c9d7mWfuY8256g801", middle)
+        self.assertNotIn("cNi5kEb5936G0A41DH6g804", middle)
+        self.assertNotIn("9B65kE6OT4aK5Uo0zD6g802", middle)
         privacy = self.client.get("/privacy").get_data(as_text=True)
         self.assertNotIn("Growth Audit form", privacy)
         self.assertIn("join the email list", privacy)

@@ -417,7 +417,7 @@ document.getElementById('yr').textContent = new Date().getFullYear();
 /* Ad conversion tracking: fire a Lead event when a booking button is clicked */
 document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;
   var href=a.getAttribute('href')||'';
-  if(href.indexOf('buy.stripe.com')>-1){
+  if(href.indexOf('cNicN6c9d7mWfuY8256g801')>-1){
     if(window.gtag)gtag('event','pay_149_click'); return;}
   if(href.indexOf('/book')>-1||href.indexOf('calendar.')>-1){
     if(window.fbq)fbq('track','Lead'); if(window.gtag)gtag('event','book_call_click');}

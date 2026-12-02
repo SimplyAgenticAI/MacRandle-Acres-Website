@@ -1101,17 +1101,21 @@ class HomeLayoutTests(unittest.TestCase):
         # The section rhythm itself stays put. Only the card gains space under it.
         self.assertNotRegex(css, r"\.final\{[^}]*padding")
 
-    def test_hero_primary_cta_is_the_growth_audit(self):
-        """The hero's big button books the free Growth Audit, and the pay note is gone from the hero."""
+    def test_hero_keeps_the_growth_audit_and_highlights_any_three(self):
+        """The hero still books the free Growth Audit, and leads with the $49 agents."""
         home = self._home()
         hero = home.split('<header class="hero"', 1)[1].split("</header>", 1)[0]
         cta = hero.split("hero-cta", 1)[1].split("</div>", 1)[0]
-        primary = cta.split("<a", 2)[1]
-        self.assertIn('class="btn btn-primary"', primary)
-        self.assertIn('href="/book?type=audit&utm_source=site&utm_medium=cta"', primary)
-        self.assertIn('data-edit="hero_audit_v9">Book your free Growth Audit', primary)
+        offer = "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"
+        self.assertIn(
+            'class="btn btn-gold" href="%s" target="_blank" rel="noopener" data-live-check="home-hero-any-three-49"' % offer,
+            cta,
+        )
+        self.assertIn('data-edit="hero_any_three_49">Get any three AI agents, $49', cta)
+        self.assertLess(cta.index(offer), cta.index("hero_audit_v9"))
+        self.assertIn('class="btn btn-primary" href="/book?type=audit&utm_source=site&utm_medium=cta"', cta)
+        self.assertIn('data-edit="hero_audit_v9">Book your free Growth Audit', cta)
         self.assertNotIn("hero_pay_note", hero)
-        self.assertNotIn("buy.stripe.com", cta)
         self.assertNotIn("#ai-employee", cta)
         self.assertNotIn("$149", cta)
         self.assertIn('href="#help"', cta)
@@ -1131,12 +1135,25 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertEqual(home.count(short), 0)
         for key in ("re_pay_note_v9", "jeff_pay_note_v9", "final_pay_note_v9"):
             self.assertNotIn('data-edit="%s"' % key, home)
-        # The hero links to the agents page. The $149 checkout button is not on this page.
-        self.assertEqual(home.count('href="https://buy.stripe.com'), 0)
+        # Three highlighted $49 links: nav, hero, and the entry card. No $149 checkout.
+        self.assertEqual(home.count('href="%s"' % offer), 3)
+        self.assertNotIn('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"', home)
+        self.assertNotIn("Pay $149", home)
         jeff = home.split('id="jeff"', 1)[1].split("</section>", 1)[0]
         self.assertNotIn("buy.stripe.com", jeff)
         self.assertNotIn("/book?type=audit", jeff)
         self.assertNotIn('id="real-estate"', home)
+        pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
+        self.assertIn('data-live-check="home-entry-any-three-49"', pricing)
+        self.assertIn("Any three Ready-to-Run AI agents", pricing)
+        self.assertIn("so you get time back.", pricing)
+        self.assertIn("$698–875", pricing)
+        self.assertIn("$1,398–1,750", pricing)
+        self.assertIn("$2,450–3,500", pricing)
+        self.assertIn("Most popular", pricing)
+        self.assertLess(pricing.index("home-entry-any-three-49"), pricing.index('class="price-grid"'))
+        self.assertNotIn("prompt pack", pricing.lower())
+        self.assertNotIn("\u2014", pricing)
 
     def test_design_page_has_free_quote_not_149(self):
         """The web design form offers a free quote; the $149 agent setup lives elsewhere."""
@@ -1245,7 +1262,8 @@ class RealResultsTests(unittest.TestCase):
         self.assertNotIn('data-live-check="home-grok-packs-order-sp-layout"', home)
         self.assertNotIn("Your first AI agent, set up with you on a call.", hero)
         self.assertNotIn("$149", hero)
-        self.assertNotIn("buy.stripe.com", hero)
+        self.assertIn("https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803", hero)
+        self.assertNotIn("cNicN6c9d7mWfuY8256g801", hero)
         self.assertNotIn("\u2014", hero)
         self.assertNotIn("\u2013", hero)
 

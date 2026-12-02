@@ -25,3 +25,7 @@ services:
         sync: false
       - key: STRIPE_PRICE_ID_UPGRADE_70
         sync: false
+      # ANALYTICS_EXCLUDE_IPS is optional. When unset, the app excludes
+      # 104.28.208.37 and 2a09:bac5:8a04:166e::23c:3a. Set a comma-separated
+      # list here in the dashboard when the automation computer's IP changes.
+      # GA_ID is the Google Analytics measurement id, also set in the dashboard.

@@ -24,13 +24,19 @@ Environment variables (set these on Render → Environment):
                     /data, /mnt/data, /persistent, /disk) is used without
                     this variable. Prompt saves are refused when no disk is
                     mounted, so an edit cannot vanish on the next deploy.
+  GA_ID           — Google Analytics measurement id. Public by design.
+  ANALYTICS_EXCLUDE_IPS — comma-separated client IPs that skip Google
+                    Analytics. When unset, the automation computer's current
+                    addresses are excluded. Replace the list when that IP changes.
 """
+import ipaddress
 import os
 import re
 import json
 import hmac
 import hashlib
 import secrets
+from urllib.parse import quote
 
 from flask import (Flask, abort, request, session, redirect, jsonify,
                    send_from_directory, Response)
@@ -106,6 +112,98 @@ def _security_headers(resp):
 def client_ip():
     xff = request.headers.get("X-Forwarded-For", "")
     return (xff.split(",")[0].strip() if xff else request.remote_addr) or "?"
+
+
+NOTRACK_COOKIE = "mra_notrack"
+NOTRACK_MAX_AGE = 60 * 60 * 24 * 400
+# Current addresses of the automation computer. ANALYTICS_EXCLUDE_IPS replaces
+# this list when that computer's IP changes.
+DEFAULT_ANALYTICS_EXCLUDE_IPS = (
+    "104.28.208.37",
+    "2a09:bac5:8a04:166e::23c:3a",
+)
+
+_CHECKOUT_OFFERS = (
+    ("cNi5kEb5936G0A41DH6g804", 29, "One Ready-to-Run AI agent"),
+    ("fZu28s1uz0Yy3Mgaad6g803", 49, "Any three Ready-to-Run AI agents"),
+    ("9B65kE6OT4aK5Uo0zD6g802", 99, "All ten Ready-to-Run AI agents"),
+    ("cNicN6c9d7mWfuY8256g801", 149, "AI agent setup call"),
+)
+
+
+def _parse_ip(token):
+    token = (token or "").strip().strip("\"'")
+    if token.startswith("[") and "]" in token:
+        token = token[1:token.index("]")]
+    elif token.count(":") == 1 and token.rsplit(":", 1)[-1].isdigit():
+        token = token.rsplit(":", 1)[0]
+    try:
+        ip = ipaddress.ip_address(token)
+    except ValueError:
+        return None
+    mapped = getattr(ip, "ipv4_mapped", None)
+    return mapped or ip
+
+
+def analytics_exclude_ips():
+    """IPs that must not load Google Analytics. Unset env uses the defaults."""
+    raw = os.environ.get("ANALYTICS_EXCLUDE_IPS")
+    if raw is None:
+        parts = DEFAULT_ANALYTICS_EXCLUDE_IPS
+    else:
+        parts = re.split(r"[\s,]+", raw.strip()) if raw.strip() else []
+    found = []
+    for part in parts:
+        ip = _parse_ip(part)
+        if ip is not None and ip not in found:
+            found.append(ip)
+    return found
+
+
+def request_client_ips():
+    """Every address in X-Forwarded-For, then the direct socket address.
+
+    Render appends the client it saw. Matching the whole chain still excludes
+    the automation computer when its address is the first hop or the last.
+    """
+    found = []
+    for part in request.headers.get("X-Forwarded-For", "").split(","):
+        ip = _parse_ip(part)
+        if ip is not None and ip not in found:
+            found.append(ip)
+    direct = _parse_ip(request.remote_addr or "")
+    if direct is not None and direct not in found:
+        found.append(direct)
+    return found
+
+
+def analytics_suppressed():
+    """True when this browser opted out, or the request comes from an excluded IP."""
+    if request.args.get("notrack") != "0":
+        if request.args.get("notrack") == "1" or request.cookies.get(NOTRACK_COOKIE) == "1":
+            return True
+    excluded = set(analytics_exclude_ips())
+    if not excluded:
+        return False
+    return any(ip in excluded for ip in request_client_ips())
+
+
+def _cookie_secure():
+    proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+    return bool(request.is_secure or proto == "https")
+
+
+@app.after_request
+def _notrack_cookie(resp):
+    flag = request.args.get("notrack")
+    secure = _cookie_secure()
+    if flag == "1":
+        resp.set_cookie(
+            NOTRACK_COOKIE, "1", max_age=NOTRACK_MAX_AGE, path="/",
+            secure=secure, httponly=True, samesite="Lax")
+    elif flag == "0":
+        resp.delete_cookie(NOTRACK_COOKIE, path="/", secure=secure, httponly=True, samesite="Lax")
+    return resp
 
 
 _RL = {}
@@ -294,9 +392,65 @@ def sanitize(value):
 
 
 # ---------- page rendering ----------
+def _checkout_tracking_script():
+    """begin_checkout for the four Stripe payment links. Beacon survives navigation."""
+    rows = []
+    for link_id, value, item_name in _CHECKOUT_OFFERS:
+        rows.append(
+            '{id:"%s",item_name:"%s",value:%s,currency:"USD"}' % (link_id, item_name, value))
+    return (
+        "<script>document.addEventListener('click',function(e){"
+        "var el=e.target&&e.target.closest?e.target.closest('a,button'):null;"
+        "if(!el||!window.gtag)return;"
+        "var href=el.getAttribute('href')||el.getAttribute('formaction')||'';"
+        "var offers=[%s];"
+        "for(var i=0;i<offers.length;i++){if(href.indexOf(offers[i].id)===-1)continue;"
+        "gtag('event','begin_checkout',{currency:offers[i].currency,value:offers[i].value,"
+        "item_name:offers[i].item_name,items:[{item_name:offers[i].item_name,"
+        "price:offers[i].value,quantity:1}],transport_type:'beacon'});return;}"
+        "});</script>" % ",".join(rows))
+
+
+def _purchase_script(purchase):
+    """purchase event for a Stripe return URL. Empty when the payload is unusable."""
+    if not isinstance(purchase, dict):
+        return ""
+    item = purchase.get("item_name")
+    value = purchase.get("value")
+    currency = purchase.get("currency") or "USD"
+    txn = purchase.get("transaction_id") or ""
+    if not isinstance(item, str) or not item:
+        return ""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return ""
+    if not isinstance(currency, str) or not isinstance(txn, str):
+        return ""
+    payload = json.dumps({
+        "transaction_id": txn,
+        "currency": currency.upper(),
+        "value": value,
+        "item_name": item,
+        "items": [{"item_name": item, "price": value, "quantity": 1}],
+        "transport_type": "beacon",
+    }, ensure_ascii=True).replace("<", "\\u003c")
+    return "<script>if(window.gtag){gtag('event','purchase',%s);}</script>" % payload
+
+
+def _browser_wants_html():
+    """Browser navigation to the Stripe return URL, not a file download."""
+    if request.args.get("file") == "1":
+        return False
+    best = request.accept_mimetypes.best_match(
+        ["application/zip", "text/html"], default="application/zip")
+    return best == "text/html"
+
+
 def tracking_head():
     """Google Analytics + Meta Pixel snippets, injected only when their IDs are
-    configured as env vars (GA_ID / META_PIXEL_ID). IDs are public by design."""
+    configured as env vars (GA_ID / META_PIXEL_ID). IDs are public by design.
+    Skipped for an excluded IP and for a browser that visited ?notrack=1."""
+    if analytics_suppressed():
+        return ""
     out = []
     ga = re.sub(r"[^A-Za-z0-9\-]", "", os.getenv("GA_ID", "").strip())
     if ga:
@@ -304,6 +458,7 @@ def tracking_head():
             '<script async src="https://www.googletagmanager.com/gtag/js?id=%s"></script>'
             '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}'
             'gtag("js",new Date());gtag("config","%s");</script>' % (ga, ga))
+        out.append(_checkout_tracking_script())
     px = re.sub(r"[^0-9]", "", os.getenv("META_PIXEL_ID", "").strip())
     if px:
         out.append(
@@ -476,10 +631,68 @@ def prompt_pack_draft_file(filename):
     abort(404)
 
 
+def _return_page(html, purchase):
+    """Stamp a Stripe return page and fire purchase when Analytics is loaded."""
+    theme = seasonal.current_theme(preview=request.args.get("theme"))
+    html = seasonal.stamp_html(html, theme)
+    track = "" if session.get("admin") else tracking_head()
+    html = html.replace("</head>", track + seasonal.STYLESHEET_TAG + "\n</head>", 1)
+    if track and purchase:
+        html = html.replace("</body>", _purchase_script(purchase) + "\n</body>", 1)
+    resp = Response(html, mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
+
+
+def _receipt_html(result):
+    """HTML Stripe success page. The file itself stays on ?file=1."""
+    purchase = result.purchase if isinstance(result.purchase, dict) else {}
+    txn = purchase.get("transaction_id") or ""
+    if not prompt_pack_fulfillment._live_session_id(txn):
+        txn = ""
+    link = ""
+    if txn:
+        href = "/prompt-packs/download?session_id=%s&file=1" % quote(txn, safe="")
+        link = '<p><a id="pack-file" href="%s">Download your agents</a></p>' % href
+        link += (
+            "<script>setTimeout(function(){var a=document.getElementById('pack-file');"
+            "if(a)window.location.href=a.href;},600);</script>")
+    return """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Ready-to-Run AI agents | Lucid Marketing, by MacRandle Acres</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Your Ready-to-Run AI agents are ready to download.">
+<link rel="icon" href="/favicon.ico">
+<style>
+body{font-family:Inter,system-ui,sans-serif;background:#F8F7F3;color:#2D2D2D;margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:28px}
+main{max-width:560px;background:#fff;border:1px solid rgba(35,79,61,.12);border-radius:22px;padding:36px 28px}
+h1{color:#234F3D;font-size:32px;margin:0 0 12px;font-weight:600}
+p{color:#5c635e;font-size:17px;line-height:1.6}
+a{color:#a97f2a;font-weight:700}
+</style>
+</head>
+<body>
+<main data-live-check="sp-pack-purchase-receipt">
+<h1>Your Ready-to-Run AI agents</h1>
+<p>Your download should start in a moment. If it does not, use the link below.</p>
+%s
+<p><a href="/starter-prompts">Back to the agents</a></p>
+</main>
+</body>
+</html>
+""" % link
+
+
 @app.route("/prompt-packs/download")
 @app.route("/prompt-packs/download/")
 def prompt_pack_download():
     result = prompt_pack_fulfillment.fulfill(request.args.get("session_id"))
+    if result.kind == "zip" and result.body and _browser_wants_html():
+        return _return_page(_receipt_html(result), result.purchase)
     if result.kind == "zip" and result.body:
         resp = Response(result.body, mimetype="application/zip")
         resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % result.filename
@@ -487,13 +700,7 @@ def prompt_pack_download():
         resp.headers["X-Robots-Tag"] = "noindex"
         return resp
     html = prompt_pack_fulfillment.error_page(result.message)
-    theme = seasonal.current_theme(preview=request.args.get("theme"))
-    html = seasonal.stamp_html(html, theme)
-    html = html.replace("</head>", seasonal.STYLESHEET_TAG + "\n</head>", 1)
-    resp = Response(html, mimetype="text/html")
-    resp.headers["Cache-Control"] = "no-store"
-    resp.headers["X-Robots-Tag"] = "noindex"
-    return resp
+    return _return_page(html, result.purchase)
 
 
 @app.route("/api/content", methods=["GET", "POST"])
@@ -2373,7 +2580,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F8F7F3;color:#2D2D2D;l
 <footer class="legal">__ALICE_CALL__<a href="/">Home</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a></footer>
 <script>
 document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;
-  if((a.getAttribute('href')||'').indexOf('buy.stripe.com')>-1&&window.gtag)gtag('event','pay_149_click');});
+  if((a.getAttribute('href')||'').indexOf('cNicN6c9d7mWfuY8256g801')>-1&&window.gtag)gtag('event','pay_149_click');});
 var PREFILL={"name":"","email":"","phone":"","service":"","type":""};
 var entered={name:PREFILL.name||'',email:PREFILL.email||'',phone:PREFILL.phone||''};
 var TZ='', DAYS=[], di=0, slot=null, body=document.getElementById('body');
@@ -4162,7 +4369,7 @@ footer .alice-call{display:inline-block;margin-top:16px;color:#a97f2a;font-weigh
 </footer>
 <script>
 document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;
-  if((a.getAttribute('href')||'').indexOf('buy.stripe.com')>-1&&window.gtag)gtag('event','pay_149_click');});
+  if((a.getAttribute('href')||'').indexOf('cNicN6c9d7mWfuY8256g801')>-1&&window.gtag)gtag('event','pay_149_click');});
 var b=document.getElementById('pbody');
 document.getElementById('pd_submit').onclick=function(){
   var g=function(id){var e=document.getElementById(id);return e?(e.value||'').trim():'';};
