@@ -837,7 +837,9 @@ class PublicSiteTests(unittest.TestCase):
             self.assertIn(anchor, struck.group(1))
             self.assertNotIn(sale, struck.group(1))
             self.assertIn(sale, block)
-            self.assertIn("Black Friday sale price, through Dec 1", block)
+            self.assertNotIn("Black Friday", block)
+            self.assertNotIn("through Dec 1", block)
+            self.assertNotIn('class="week"', block)
             self.assertNotIn("This week", block)
             self.assertEqual(block.count("/mo"), 2)
             self.assertNotIn("\u2014", block)
@@ -869,7 +871,6 @@ class PublicSiteTests(unittest.TestCase):
             "You tell me what's on your plate and I take it off.",
             "Monthly plans. Pick how much you want me to take on.",
             "Done for you, done with you, or I teach you how.",
-            "Black Friday sale price, through Dec 1",
             "A full review of your profiles, page and posts",
             "I handle the top items for you, or teach you how",
             "Facebook and Instagram that stay active every week. I handle the posts, graphics and replies with you, so nothing goes quiet.",
@@ -891,6 +892,8 @@ class PublicSiteTests(unittest.TestCase):
             '"jobTitle":"Growth Partner"',
         ):
             self.assertIn(phrase, home, phrase)
+        self.assertNotIn("Black Friday", home)
+        self.assertNotIn("through Dec 1", home)
         self.assertNotIn('id="voice"', home)
         self.assertNotIn('id="lucid"', home)
         self.assertNotIn('id="outcomes"', home)
@@ -949,7 +952,11 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("growth partner in Salisbury, MD", llms)
         self.assertNotIn("Maryland", llms)
         self.assertIn("Free Growth Audit: https://www.macrandleacres.com/book?type=audit\n", llms)
-        self.assertIn("Black Friday sale price, through Dec 1, $1,398 to $1,750 per month", llms)
+        self.assertNotIn("Black Friday", llms)
+        self.assertNotIn("through Dec 1", llms)
+        self.assertIn("Momentum Plus is $1,997 to $2,500 per month ($1,398 to $1,750 per month)", llms)
+        self.assertIn("Momentum is $997 to $1,250 per month ($698 to $875 per month)", llms)
+        self.assertIn("Rainmaker Elite is $3,500 to $5,000 per month ($2,450 to $3,500 per month)", llms)
         self.assertIn(
             "He helps businesses get seen, get conversations going, and turn them into customers on Facebook, Instagram and beyond.",
             llms,
