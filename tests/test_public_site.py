@@ -1158,6 +1158,7 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertNotIn("/book?type=audit", jeff)
         self.assertNotIn('id="real-estate"', home)
         pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
+        self.assertIn('data-live-check="compact-49-box-2026-12-02"', pricing)
         self.assertIn('data-live-check="home-entry-any-three-49"', pricing)
         self.assertIn("Any three Ready-to-Run AI agents", pricing)
         self.assertIn("Requires your own Grok Bots plan.", pricing)
@@ -1171,9 +1172,61 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn("$1,398–1,750", pricing)
         self.assertIn("$2,450–3,500", pricing)
         self.assertIn("Most popular", pricing)
+        self.assertLess(pricing.index("compact-49-box-2026-12-02"), pricing.index('class="price-grid"'))
         self.assertLess(pricing.index("home-entry-any-three-49"), pricing.index('class="price-grid"'))
         self.assertNotIn("prompt pack", pricing.lower())
         self.assertNotIn("\u2014", pricing)
+
+    def test_any_three_entry_card_matches_plan_cards(self):
+        """The $49 box stays first, at the same size and weight as one plan card."""
+        home = self._home()
+        css = self._css(home)
+        self.assertEqual(home.count('data-live-check="compact-49-box-2026-12-02"'), 1)
+        pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
+        entry, plans = pricing.split('class="price-grid"', 1)
+        self.assertIn(
+            'class="entry-offer reveal" data-live-check="compact-49-box-2026-12-02"',
+            entry,
+        )
+        self.assertIn("Any three Ready-to-Run AI agents", entry)
+        self.assertIn('data-edit="entry_49_price">$49</p>', entry)
+        self.assertIn("Pick any three on checkout. They run in your own AI account and take repeat work off your plate, so you get time back.", entry)
+        self.assertIn("Requires your own Grok Bots plan.", entry)
+        self.assertIn(">Start here</span>", entry)
+        self.assertIn(
+            'href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener"><span data-edit="entry_49_btn">Get any three, $49</span>',
+            entry,
+        )
+        self.assertNotIn("buy.stripe.com", plans)
+        self.assertNotIn("\u2014", entry)
+        self.assertNotIn("max-width:820px", css)
+        self.assertNotIn("font-size:42px", css)
+        self.assertNotIn("clamp(26px,3vw,36px)", css)
+        for match in re.finditer(r"\.entry-offer", css):
+            prefix = css[max(0, match.start() - 9):match.start()]
+            self.assertEqual(prefix, "#pricing ")
+        self.assertIn(
+            "#pricing .entry-offer{position:relative;width:calc((100% - 44px) / 3);margin:0 auto 22px;text-align:left;",
+            css,
+        )
+        self.assertIn(
+            "background:var(--card);border:1px solid var(--bd-soft);border-radius:20px;padding:32px 28px;color:var(--ink);",
+            css,
+        )
+        self.assertIn("box-shadow:var(--shadow-sm);display:flex;flex-direction:column;", css)
+        self.assertIn("#pricing .entry-offer h3{color:var(--green);font-family:'Inter',system-ui,sans-serif;font-size:22px;font-weight:700;", css)
+        self.assertIn("#pricing .entry-offer p{color:var(--ink3);font-size:13.5px;", css)
+        self.assertIn("#pricing .entry-offer .entry-price{font-family:'Inter',system-ui,sans-serif;font-weight:700;font-size:32px;color:var(--green);", css)
+        self.assertIn("#pricing .entry-offer:hover{transform:translateY(-6px);box-shadow:var(--shadow)}", css)
+        self.assertIn("@media(max-width:900px){\n #pricing .entry-offer{width:100%;max-width:440px}\n}", css)
+        self.assertIn("@media(max-width:620px){\n #pricing .entry-offer .entry-price{font-size:28px}\n}", css)
+        nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
+        self.assertIn('data-live-check="home-nav-any-three-49"', nav)
+        self.assertIn('data-edit="nav_any_three_49">Any three agents, $49</span>', nav)
+        for path in ("/hub", "/starter-prompts", "/design"):
+            other = self.client.get(path).get_data(as_text=True)
+            self.assertNotIn("compact-49-box-2026-12-02", other)
+            self.assertNotIn("#pricing .entry-offer", other)
 
     def test_design_page_has_free_quote_not_149(self):
         """The web design form offers a free quote; the $149 agent setup lives elsewhere."""
