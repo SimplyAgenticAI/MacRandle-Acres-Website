@@ -448,6 +448,11 @@ class PublicSiteTests(unittest.TestCase):
             "You run them in your own AI account.",
             packs,
         )
+        forty_nine = packs.split('id="sp-packs-each-title"', 1)[1].split('id="sp-packs-bundle-title"', 1)[0]
+        one_agent = packs.split('id="sp-packs-one-title"', 1)[1].split('id="sp-packs-each-title"', 1)[0]
+        self.assertIn("Requires your own Grok Bots plan.", forty_nine)
+        self.assertEqual(packs.count("Requires your own Grok Bots plan."), 1)
+        self.assertNotIn("Grok", one_agent)
         self.assertIn('id="sp-packs-each-title">Any three, $49</h2>', packs)
         self.assertNotIn("Any two", packs)
         self.assertNotIn("Get any two", packs)
@@ -1112,6 +1117,7 @@ class HomeLayoutTests(unittest.TestCase):
             cta,
         )
         self.assertIn('data-edit="hero_any_three_49">Get any three AI agents, $49', cta)
+        self.assertNotIn("Grok", cta)
         self.assertLess(cta.index(offer), cta.index("hero_audit_v9"))
         self.assertIn('class="btn btn-primary" href="/book?type=audit&utm_source=site&utm_medium=cta"', cta)
         self.assertIn('data-edit="hero_audit_v9">Book your free Growth Audit', cta)
@@ -1146,6 +1152,12 @@ class HomeLayoutTests(unittest.TestCase):
         pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
         self.assertIn('data-live-check="home-entry-any-three-49"', pricing)
         self.assertIn("Any three Ready-to-Run AI agents", pricing)
+        self.assertIn("Requires your own Grok Bots plan.", pricing)
+        self.assertLess(pricing.index("Requires your own Grok Bots plan."), pricing.index('class="price-grid"'))
+        self.assertNotIn("Grok", pricing.split('class="price-grid"', 1)[1])
+        self.assertEqual(home.count("Requires your own Grok Bots plan."), 1)
+        nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
+        self.assertNotIn("Grok", nav)
         self.assertIn("so you get time back.", pricing)
         self.assertIn("$698–875", pricing)
         self.assertIn("$1,398–1,750", pricing)
