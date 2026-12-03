@@ -111,6 +111,50 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotIn(old, json.dumps(body))
         self.assertEqual(body["content"]["ma_desc_lm"], live)
 
+    def test_retired_monthly_plan_keys_stay_off_the_homepage(self):
+        """Saved admin copy for the removed plans cannot republish those names or prices."""
+        saved = {
+            "t1_name": "Momentum",
+            "t2_name": "Momentum Plus",
+            "t3_name": "Rainmaker Elite",
+            "t1_price": "$698 to $875",
+            "t2_price": "$1,398 to $1,750",
+            "t3_price": "$2,450 to $3,500",
+            "pricing_eyebrow": "Monthly plans. Pick how much you want me to take on.",
+            "pricing_h2hi": "level of growth",
+            "pricing_p_v5": "Done for you, done with you, or I teach you how.",
+            "entry_49_btn": "Get any three, $49",
+        }
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with open(os.path.join(tmp.name, "content.json"), "w", encoding="utf-8") as f:
+            json.dump(saved, f)
+        with patch.object(site, "DATA", tmp.name):
+            home = self.client.get("/").get_data(as_text=True)
+            api = self.client.get("/api/content?page=main")
+        self.assertEqual(api.status_code, 200)
+        body = api.get_json()["content"]
+        for key in (
+            "t1_name", "t2_name", "t3_name", "t1_price", "t2_price", "t3_price",
+            "pricing_eyebrow", "pricing_h2hi", "pricing_p_v5",
+        ):
+            self.assertNotIn(key, body, key)
+        self.assertEqual(body["entry_49_btn"], "Get any three, $49")
+        for gone in (
+            "Momentum",
+            "Rainmaker",
+            "Monthly plans. Pick how much you want me to take on.",
+            "level of growth",
+            "Done for you, done with you, or I teach you how.",
+            "$698",
+            "$1,398",
+            "$2,450",
+        ):
+            self.assertNotIn(gone, home, gone)
+        self.assertIn('data-edit="pricing_eyebrow_v2">Pricing</span>', home)
+        self.assertIn('data-edit="entry_49_btn">Get any three, $49</span>', home)
+        self.assertIn('data-live-check="single-49-cta-2026-12-02"', home)
+
     def test_booking_buttons_point_at_book(self):
         for path in MARKETING_PAGES:
             html = self.client.get(path).get_data(as_text=True)
@@ -832,32 +876,65 @@ class PublicSiteTests(unittest.TestCase):
             self.assertIn("More metrics, like booked appointments, get added as tracking grows.", admin)
             self.assertNotIn("\u2014", admin.split('class="panel guide"', 1)[1].split("</div>", 1)[0])
 
-    def test_pricing_tiers_show_strikethrough_anchor_and_this_week_price(self):
+    def test_old_monthly_plan_cards_are_absent(self):
+        """Momentum, Momentum Plus, and Rainmaker Elite are not sold on the homepage."""
         home = self.client.get("/").get_data(as_text=True)
+        pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
         en = "\u2013"
-        expected = {
-            "t1_price": ("$997" + en + "1,250", "$698" + en + "875"),
-            "t2_price": ("$1,997" + en + "2,500", "$1,398" + en + "1,750"),
-            "t3_price": ("$3,500" + en + "5,000", "$2,450" + en + "3,500"),
-        }
-        for key, (anchor, sale) in expected.items():
-            match = re.search(r'data-edit="%s">(.*?)</div>' % key, home, re.S)
-            self.assertIsNotNone(match, key)
-            block = match.group(1)
-            struck = re.search(r"<s>(.*?)</s>", block, re.S)
-            self.assertIsNotNone(struck, key)
-            self.assertIn('class="was"', block)
-            self.assertIn(anchor, struck.group(1))
-            self.assertNotIn(sale, struck.group(1))
-            self.assertIn(sale, block)
-            self.assertNotIn("Black Friday", block)
-            self.assertNotIn("through Dec 1", block)
-            self.assertNotIn('class="week"', block)
-            self.assertNotIn("This week", block)
-            self.assertEqual(block.count("/mo"), 2)
-            self.assertNotIn("\u2014", block)
-        self.assertNotIn("This week only, ends Sunday, November 22", home)
+        for gone in (
+            "Momentum Plus",
+            ">Momentum<",
+            "Rainmaker Elite",
+            "Rainmaker",
+            "$698",
+            "$875",
+            "$1,398",
+            "$1,750",
+            "$2,450",
+            "$3,500",
+            "$997" + en + "1,250",
+            "$698" + en + "875",
+            "$1,997" + en + "2,500",
+            "$1,398" + en + "1,750",
+            "$3,500" + en + "5,000",
+            "$2,450" + en + "3,500",
+            "Most popular",
+            "This week only, ends Sunday, November 22",
+            "Black Friday",
+            "through Dec 1",
+        ):
+            self.assertNotIn(gone, home, gone)
+        for key in (
+            "t1_name", "t1_desc", "t1_price", "t1_li1", "t1_li3", "t1_li4",
+            "t2_tag", "t2_name", "t2_desc_v5", "t2_price",
+            "t2_li1", "t2_li2", "t2_li3", "t2_li4",
+            "t3_name", "t3_desc", "t3_price",
+            "t3_li1", "t3_li2", "t3_li3", "t3_li4", "t3_li5",
+        ):
+            self.assertNotIn('data-edit="%s"' % key, home, key)
+        self.assertNotIn('data-edit="pricing_eyebrow">', home)
+        self.assertNotIn('data-edit="pricing_h2hi">', home)
+        self.assertNotIn('data-edit="pricing_p_v5"', home)
+        self.assertIn('data-edit="pricing_eyebrow_v2">Pricing</span>', home)
+        self.assertIn('data-edit="pricing_h2hi_v2">Ready-to-Run agents</span>', home)
+        self.assertIn('data-edit="t1_btn_v2">Start with a free Growth Audit', home)
         self.assertNotIn("small business", home.lower())
+        self.assertIn('data-live-check="old-plans-removed-2026-12-03"', pricing)
+        self.assertEqual(pricing.count('class="price-grid"'), 1)
+        row = pricing.split('data-live-check="service-offers-2026-12-02"', 1)[1]
+        row = row.split("Start with a free Growth Audit", 1)[0]
+        for name in ("Momentum", "Momentum Plus", "Rainmaker Elite"):
+            self.assertNotIn(name, row, name)
+        self.assertIn('data-live-check="compact-49-box-2026-12-02"', pricing)
+        self.assertIn('data-live-check="single-49-cta-2026-12-02"', pricing)
+        self.assertIn('data-edit="entry_49_btn">Get any three, $49</span>', pricing)
+        for href in (
+            "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803",
+            "https://buy.stripe.com/5kQfZi4GLfTs2Ic3LP6g805",
+            "https://buy.stripe.com/5kQ3cw8X136G4Qkeqt6g806",
+            "https://buy.stripe.com/00w5kE0qvgXw2Ic4PT6g807",
+        ):
+            self.assertEqual(home.count('href="%s"' % href), 1, href)
 
     def test_plain_http_hosts_redirect_to_https_www(self):
         for base in (
@@ -882,21 +959,8 @@ class PublicSiteTests(unittest.TestCase):
         for phrase in (
             "I help you get seen, get conversations going, and turn them into customers on Facebook, Instagram and beyond.",
             "You tell me what's on your plate and I take it off.",
-            "Monthly plans. Pick how much you want me to take on.",
-            "Done for you, done with you, or I teach you how.",
-            "A full review of your profiles, page and posts",
-            "I handle the top items for you, or teach you how",
-            "Facebook and Instagram that stay active every week. I handle the posts, graphics and replies with you, so nothing goes quiet.",
-            "Weekly work on your Facebook and Instagram: posts, graphics, groups and replies",
-            "Messages answered within one business day",
-            "More customers from a cleaner online presence. I find and fix what's holding your profiles, page and posts back.",
-            "A business that keeps growing, with a Growth Partner all-in on getting you there. Ads, video and automation, run together under one plan.",
-            "Everything in Momentum Plus",
+            "Any three Ready-to-Run AI agents are $49. Done-for-you services are listed below.",
             "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
-            "Ads set up and managed",
-            "YouTube and video help",
-            "Go High Level and AI agents set up for you",
-            "Quarterly plan",
             "look great, load fast, and come with booking and contact forms built in",
             "On a free call, I'll look at your profiles, page and posts and tell you the first three things I'd fix.",
             "a growth partner based in Salisbury, MD",
@@ -929,9 +993,9 @@ class PublicSiteTests(unittest.TestCase):
         ):
             self.assertNotIn(quote, home, quote)
         self.assertNotIn('class="chip', home)
-        t2_name = re.search(r'data-edit="t2_name">([^<]*)</div>', home)
-        self.assertIsNotNone(t2_name)
-        self.assertEqual(t2_name.group(1), "Momentum Plus")
+        self.assertNotIn('data-edit="t2_name"', home)
+        self.assertNotIn("Momentum Plus", home)
+        self.assertNotIn("Rainmaker Elite", home)
         for gone in (
             "Fractional Growth Advisor",
             "fractional growth advisor",
@@ -967,14 +1031,30 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("Free Growth Audit: https://www.macrandleacres.com/book?type=audit\n", llms)
         self.assertNotIn("Black Friday", llms)
         self.assertNotIn("through Dec 1", llms)
-        self.assertIn("Momentum Plus is $1,997 to $2,500 per month ($1,398 to $1,750 per month)", llms)
-        self.assertIn("Momentum is $997 to $1,250 per month ($698 to $875 per month)", llms)
-        self.assertIn("Rainmaker Elite is $3,500 to $5,000 per month ($2,450 to $3,500 per month)", llms)
+        self.assertIn(
+            "Done-for-you services: Monthly Content Engine is $499 per month, "
+            "Local Reach Accelerator is $799 per month, and Never Miss a Lead Setup is $499 one time.",
+            llms,
+        )
+        for gone in (
+            "Momentum",
+            "Rainmaker",
+            "Monthly plans find the highest-impact",
+            "$698",
+            "$875",
+            "$1,398",
+            "$1,750",
+            "$2,450",
+            "$3,500",
+            "$997",
+            "$1,997",
+            "$5,000",
+        ):
+            self.assertNotIn(gone, llms, gone)
         self.assertIn(
             "He helps businesses get seen, get conversations going, and turn them into customers on Facebook, Instagram and beyond.",
             llms,
         )
-        self.assertIn("Momentum Plus is $1,997 to $2,500 per month", llms)
         self.assertNotIn("Growth Partner is $1,997", llms)
         self.assertIn("Phone: +1-443-323-1268", llms)
         self.assertIn("Free AI starter prompts", llms)
@@ -1043,8 +1123,10 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('data-edit="step1_h"', how_html)
         self.assertIn('class="work-steps"', how_html)
         pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
-        self.assertIn("Done for you, done with you, or I teach you how.", pricing)
-        self.assertIn("No two clients are the same.", pricing)
+        self.assertIn("Any three Ready-to-Run AI agents are $49. Done-for-you services are listed below.", pricing)
+        self.assertNotIn("Done for you, done with you, or I teach you how.", pricing)
+        self.assertNotIn("No two clients are the same.", pricing)
+        self.assertNotIn("Monthly plans. Pick how much you want me to take on.", pricing)
         self.assertEqual(pricing.count('href="/book?type=audit"'), 1)
 
         blob = help_html + how_html
@@ -1170,10 +1252,12 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertNotIn('data-live-check="home-nav-any-three-49"', nav)
         self.assertNotIn("Any three agents, $49", nav)
         self.assertIn("so you get time back.", pricing)
-        self.assertIn("$698–875", pricing)
-        self.assertIn("$1,398–1,750", pricing)
-        self.assertIn("$2,450–3,500", pricing)
-        self.assertIn("Most popular", pricing)
+        self.assertNotIn("$698", pricing)
+        self.assertNotIn("$1,398", pricing)
+        self.assertNotIn("$2,450", pricing)
+        self.assertNotIn("Most popular", pricing)
+        self.assertNotIn("Momentum", pricing)
+        self.assertNotIn("Rainmaker", pricing)
         self.assertLess(pricing.index("compact-49-box-2026-12-02"), pricing.index('class="price-grid"'))
         self.assertLess(pricing.index("home-entry-any-three-49"), pricing.index('class="price-grid"'))
         self.assertNotIn("prompt pack", pricing.lower())
@@ -1185,7 +1269,7 @@ class HomeLayoutTests(unittest.TestCase):
         css = self._css(home)
         self.assertEqual(home.count('data-live-check="compact-49-box-2026-12-02"'), 1)
         pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
-        entry, plans = pricing.split('class="price-grid"', 1)
+        entry = pricing.split('class="price-grid"', 1)[0]
         self.assertIn(
             'class="entry-offer reveal" data-live-check="compact-49-box-2026-12-02"',
             entry,
@@ -1201,10 +1285,9 @@ class HomeLayoutTests(unittest.TestCase):
         )
         self.assertIn('data-live-check="single-49-cta-2026-12-02"', entry)
         self.assertEqual(entry.count("fZu28s1uz0Yy3Mgaad6g803"), 1)
-        monthly = plans.split('data-live-check="service-offers-2026-12-02"', 1)[0]
-        self.assertNotIn("buy.stripe.com", monthly)
-        self.assertIn(">Momentum</div>", monthly)
-        self.assertIn(">Rainmaker Elite</div>", monthly)
+        self.assertNotIn(">Momentum</div>", pricing)
+        self.assertNotIn(">Momentum Plus</div>", pricing)
+        self.assertNotIn(">Rainmaker Elite</div>", pricing)
         self.assertNotIn("\u2014", entry)
         self.assertNotIn("max-width:820px", css)
         self.assertNotIn("font-size:42px", css)
@@ -1237,12 +1320,13 @@ class HomeLayoutTests(unittest.TestCase):
             self.assertNotIn("#pricing .entry-offer", other)
 
     def test_done_for_you_service_offers(self):
-        """Three service cards sit under the monthly plans, each with one checkout link."""
+        """Three service cards sit under the $49 card, each with one checkout link."""
         home = self._home()
         pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
         self.assertEqual(home.count('data-live-check="service-offers-2026-12-02"'), 1)
-        self.assertLess(pricing.index('class="price-grid"'), pricing.index("Done-for-you services"))
-        self.assertLess(pricing.index(">Rainmaker Elite</div>"), pricing.index("Done-for-you services"))
+        self.assertLess(pricing.index("Done-for-you services"), pricing.index('class="price-grid"'))
+        self.assertNotIn("Momentum", pricing)
+        self.assertNotIn("Rainmaker Elite", pricing)
         self.assertLess(
             pricing.index('data-live-check="service-offers-2026-12-02"'),
             pricing.index("Start with a free Growth Audit"),

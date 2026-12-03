@@ -423,7 +423,9 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertNotIn("small business", home.lower())
         self.assertNotIn("real estate teams", home.lower())
         self.assertIn("Not ready for a call? Join my free community on Skool.", home)
-        self.assertIn("Most popular", home)
+        self.assertNotIn("Most popular", home)
+        self.assertNotIn("Momentum", home)
+        self.assertNotIn("Rainmaker", home)
         nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
         self.assertNotIn("Set up your AI agent, $149", nav)
         self.assertNotIn("https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803", nav)

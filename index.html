@@ -237,7 +237,7 @@ section{position:relative;padding:40px 0}
 .tier li .ck{flex:0 0 20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;
  background:var(--grad-green);color:var(--cream)}
 .tier .btn{margin-top:auto;text-align:center;width:100%}
-/* Homepage only: the $49 card matches one plan card, and stays above the three. */
+/* Homepage only: the $49 card matches one service card. */
 #pricing .entry-offer{position:relative;width:calc((100% - 44px) / 3);margin:0 auto 22px;text-align:left;
  background:var(--card);border:1px solid var(--bd-soft);border-radius:20px;padding:32px 28px;color:var(--ink);
  box-shadow:var(--shadow-sm);display:flex;flex-direction:column;transition:transform .25s,box-shadow .25s}
@@ -774,7 +774,7 @@ footer{position:relative}
 -->
 
 <!-- PRICING -->
-<section id="pricing">
+<section id="pricing" data-live-check="old-plans-removed-2026-12-03">
  <div class="wrap">
   <div id="quotes" hidden>
    <div class="quote-grid">
@@ -784,9 +784,9 @@ footer{position:relative}
    </div>
   </div>
   <div class="sec-head">
-   <span class="eyebrow reveal" data-edit="pricing_eyebrow">Monthly plans. Pick how much you want me to take on.</span>
-   <h2 class="reveal">Pick your <span class="accent-text" data-edit="pricing_h2hi">level of growth</span></h2>
-   <p class="reveal" data-edit="pricing_p_v5">Done for you, done with you, or I teach you how. Hand me the profiles, page and posts and I keep you in the loop. We can work side by side, with me on the hard parts. Or I teach you the steps so you can run them on your own. No two clients are the same.</p>
+   <span class="eyebrow reveal" data-edit="pricing_eyebrow_v2">Pricing</span>
+   <h2 class="reveal"><span class="accent-text" data-edit="pricing_h2hi_v2">Ready-to-Run agents</span> and done-for-you services</h2>
+   <p class="reveal" data-edit="pricing_p_v6">Any three Ready-to-Run AI agents are $49. Done-for-you services are listed below.</p>
   </div>
   <div class="entry-offer reveal" data-live-check="compact-49-box-2026-12-02">
    <!-- data-live-check="home-entry-any-three-49" -->
@@ -796,42 +796,6 @@ footer{position:relative}
    <p data-edit="entry_49_p">Pick any three on checkout. They run in your own AI account and take repeat work off your plate, so you get time back.</p>
    <p class="entry-note" data-edit="entry_49_grok">Requires your own Grok Bots plan.</p>
    <a class="btn btn-gold" data-live-check="single-49-cta-2026-12-02" href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener"><span data-edit="entry_49_btn">Get any three, $49</span></a>
-  </div>
-  <div class="price-grid">
-   <div class="tier reveal d1">
-    <div class="tname" data-edit="t1_name">Momentum</div>
-    <div class="tdesc" data-edit="t1_desc">More customers from a cleaner online presence. I find and fix what's holding your profiles, page and posts back.</div>
-    <div class="price" data-edit="t1_price"><span class="was"><s><span class="amt">$997–1,250</span> <span class="per">/mo</span></s></span><span class="now"><span class="amt">$698–875</span> <span class="per">/mo</span></span></div>
-    <ul>
-     <li><span class="ck">✓</span><span data-edit="t1_li1">A full review of your profiles, page and posts</span></li>
-     <li><span class="ck">✓</span><span data-edit="t1_li3">Clear, prioritized action steps</span></li>
-     <li><span class="ck">✓</span><span data-edit="t1_li4">I handle the top items for you, or teach you how</span></li>
-    </ul>
-   </div>
-   <div class="tier feature reveal d2">
-    <span class="tag" data-edit="t2_tag">Most popular</span>
-    <div class="tname" data-edit="t2_name">Momentum Plus</div>
-    <div class="tdesc" data-edit="t2_desc_v5">Facebook and Instagram that stay active every week. I handle the posts, graphics and replies with you, so nothing goes quiet.</div>
-    <div class="price" data-edit="t2_price"><span class="was"><s><span class="amt">$1,997–2,500</span> <span class="per">/mo</span></s></span><span class="now"><span class="amt">$1,398–1,750</span> <span class="per">/mo</span></span></div>
-    <ul>
-     <li><span class="ck">✓</span><span data-edit="t2_li1">Everything in Momentum</span></li>
-     <li><span class="ck">✓</span><span data-edit="t2_li2">Done-with-you implementation</span></li>
-     <li><span class="ck">✓</span><span data-edit="t2_li3">Weekly work on your Facebook and Instagram: posts, graphics, groups and replies</span></li>
-     <li><span class="ck">✓</span><span data-edit="t2_li4">Messages answered within one business day</span></li>
-    </ul>
-   </div>
-   <div class="tier reveal d3">
-    <div class="tname" data-edit="t3_name">Rainmaker Elite</div>
-    <div class="tdesc" data-edit="t3_desc">A business that keeps growing, with a Growth Partner all-in on getting you there. Ads, video and automation, run together under one plan.</div>
-    <div class="price" data-edit="t3_price"><span class="was"><s><span class="amt">$3,500–5,000</span> <span class="per">/mo</span></s></span><span class="now"><span class="amt">$2,450–3,500</span> <span class="per">/mo</span></span></div>
-    <ul>
-     <li><span class="ck">✓</span><span data-edit="t3_li1">Everything in Momentum Plus</span></li>
-     <li><span class="ck">✓</span><span data-edit="t3_li2">Ads set up and managed</span></li>
-     <li><span class="ck">✓</span><span data-edit="t3_li3">YouTube and video help</span></li>
-     <li><span class="ck">✓</span><span data-edit="t3_li4">Go High Level and AI agents set up for you</span></li>
-     <li><span class="ck">✓</span><span data-edit="t3_li5">Quarterly plan</span></li>
-    </ul>
-   </div>
   </div>
   <div class="service-offers">
    <span class="eyebrow reveal">Done-for-you services</span>
