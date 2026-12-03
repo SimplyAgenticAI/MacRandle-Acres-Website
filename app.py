@@ -344,6 +344,16 @@ def terms():
 # file cleans itself the next time an edit is written.
 RETIRED_CONTENT_KEYS = {
     "hub": {"ma_desc"},
+    # The three monthly plan cards are gone. Saved admin JSON must not put
+    # those names, prices, or the old pricing intro back on the public page.
+    "main": {
+        "t1_name", "t1_desc", "t1_price", "t1_li1", "t1_li3", "t1_li4",
+        "t2_tag", "t2_name", "t2_desc_v5", "t2_price",
+        "t2_li1", "t2_li2", "t2_li3", "t2_li4",
+        "t3_name", "t3_desc", "t3_price",
+        "t3_li1", "t3_li2", "t3_li3", "t3_li4", "t3_li5",
+        "pricing_eyebrow", "pricing_h2hi", "pricing_p_v5",
+    },
 }
 
 
