@@ -1256,7 +1256,7 @@ class HomeLayoutTests(unittest.TestCase):
                 "Monthly Content Engine",
                 "$499",
                 "/mo",
-                "A month of posts planned, designed and scheduled every day or every other day on Facebook, Instagram, LinkedIn, TikTok and YouTube.",
+                "A month of posts planned, designed and scheduled for posting every day on Facebook, Instagram, LinkedIn, TikTok and YouTube.",
             ),
             (
                 "https://buy.stripe.com/5kQ3cw8X136G4Qkeqt6g806",
@@ -1264,7 +1264,7 @@ class HomeLayoutTests(unittest.TestCase):
                 "Local Reach Accelerator",
                 "$799",
                 "/mo",
-                "Daily Facebook content and outreach aimed at your service area, with a goal of reaching up to a million local people.",
+                "Daily organic posts in local and niche Facebook groups, in addition to Monthly Content Engine posts on your own page or profile.",
             ),
             (
                 "https://buy.stripe.com/00w5kE0qvgXw2Ic4PT6g807",
@@ -1287,6 +1287,10 @@ class HomeLayoutTests(unittest.TestCase):
             self.assertIn(period, row)
             self.assertIn(desc, row)
         self.assertNotIn("\u2014", row)
+        self.assertNotIn("every other day", row)
+        self.assertNotIn("a million local people", row)
+        self.assertEqual(home.count('data-live-check="service-copy-2026-12-03"'), 1)
+        self.assertIn('data-live-check="service-copy-2026-12-03"', row)
         pay49 = "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"
         self.assertNotIn(pay49, row)
         buttons = []
