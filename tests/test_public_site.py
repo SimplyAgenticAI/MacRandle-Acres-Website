@@ -1201,7 +1201,10 @@ class HomeLayoutTests(unittest.TestCase):
         )
         self.assertIn('data-live-check="single-49-cta-2026-12-02"', entry)
         self.assertEqual(entry.count("fZu28s1uz0Yy3Mgaad6g803"), 1)
-        self.assertNotIn("buy.stripe.com", plans)
+        monthly = plans.split('data-live-check="service-offers-2026-12-02"', 1)[0]
+        self.assertNotIn("buy.stripe.com", monthly)
+        self.assertIn(">Momentum</div>", monthly)
+        self.assertIn(">Rainmaker Elite</div>", monthly)
         self.assertNotIn("\u2014", entry)
         self.assertNotIn("max-width:820px", css)
         self.assertNotIn("font-size:42px", css)
@@ -1232,6 +1235,82 @@ class HomeLayoutTests(unittest.TestCase):
             other = self.client.get(path).get_data(as_text=True)
             self.assertNotIn("compact-49-box-2026-12-02", other)
             self.assertNotIn("#pricing .entry-offer", other)
+
+    def test_done_for_you_service_offers(self):
+        """Three service cards sit under the monthly plans, each with one checkout link."""
+        home = self._home()
+        pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
+        self.assertEqual(home.count('data-live-check="service-offers-2026-12-02"'), 1)
+        self.assertLess(pricing.index('class="price-grid"'), pricing.index("Done-for-you services"))
+        self.assertLess(pricing.index(">Rainmaker Elite</div>"), pricing.index("Done-for-you services"))
+        self.assertLess(
+            pricing.index('data-live-check="service-offers-2026-12-02"'),
+            pricing.index("Start with a free Growth Audit"),
+        )
+        row = pricing.split('data-live-check="service-offers-2026-12-02"', 1)[1]
+        row = row.split("Start with a free Growth Audit", 1)[0]
+        offers = (
+            (
+                "https://buy.stripe.com/5kQfZi4GLfTs2Ic3LP6g805",
+                "Start Monthly Content Engine, $499/mo",
+                "Monthly Content Engine",
+                "$499",
+                "/mo",
+                "A month of posts planned, designed and scheduled every day or every other day on Facebook, Instagram, LinkedIn, TikTok and YouTube.",
+            ),
+            (
+                "https://buy.stripe.com/5kQ3cw8X136G4Qkeqt6g806",
+                "Start Local Reach Accelerator, $799/mo",
+                "Local Reach Accelerator",
+                "$799",
+                "/mo",
+                "Daily Facebook content and outreach aimed at your service area, with a goal of reaching up to a million local people.",
+            ),
+            (
+                "https://buy.stripe.com/00w5kE0qvgXw2Ic4PT6g807",
+                "Get Never Miss a Lead Setup, $499",
+                "Never Miss a Lead Setup",
+                "$499",
+                "one time",
+                "Missed-call text back and same-day text and email follow-up for every new lead, set up within 7 days.",
+            ),
+        )
+        for href, label, name, amount, period, desc in offers:
+            self.assertEqual(home.count(href), 1, href)
+            self.assertEqual(home.count('href="%s"' % href), 1, href)
+            self.assertIn(
+                'class="btn btn-gold" href="%s" target="_blank" rel="noopener">%s</a>' % (href, label),
+                row,
+            )
+            self.assertIn(">%s</div>" % name, row)
+            self.assertIn(amount, row)
+            self.assertIn(period, row)
+            self.assertIn(desc, row)
+        self.assertNotIn("\u2014", row)
+        pay49 = "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"
+        self.assertNotIn(pay49, row)
+        buttons = []
+        for tag in re.findall(r"<a\b[^>]*>", home):
+            classes = re.search(r'class="([^"]*)"', tag)
+            if not classes or "btn" not in classes.group(1).split():
+                continue
+            if 'href="%s"' % pay49 in tag:
+                buttons.append(tag)
+        self.assertEqual(len(buttons), 1)
+        self.assertIn('data-live-check="single-49-cta-2026-12-02"', buttons[0])
+        self.assertEqual(home.count('href="%s"' % pay49), 1)
+        self.assertIn('data-edit="entry_49_btn">Get any three, $49</span>', home)
+        for gone in (
+            "https://buy.stripe.com/cNi5kEb5936G0A41DH6g804",
+            "https://buy.stripe.com/9B65kE6OT4aK5Uo0zD6g802",
+            "https://buy.stripe.com/cNicN6c9d7mWfuY8256g801",
+        ):
+            self.assertNotIn(gone, home)
+        for path in ("/hub", "/starter-prompts", "/design"):
+            other = self.client.get(path).get_data(as_text=True)
+            self.assertNotIn("service-offers-2026-12-02", other, path)
+            for href, _label, _name, _amount, _period, _desc in offers:
+                self.assertNotIn(href, other, path)
 
     def test_design_page_has_free_quote_not_149(self):
         """The web design form offers a free quote; the $149 agent setup lives elsewhere."""
