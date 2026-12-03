@@ -1115,18 +1115,16 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertNotRegex(css, r"\.final\{[^}]*padding")
 
     def test_hero_keeps_the_growth_audit_and_highlights_any_three(self):
-        """The hero still books the free Growth Audit, and leads with the $49 agents."""
+        """The hero still books the free Growth Audit. The $49 offer has one homepage button."""
         home = self._home()
         hero = home.split('<header class="hero"', 1)[1].split("</header>", 1)[0]
         cta = hero.split("hero-cta", 1)[1].split("</div>", 1)[0]
         offer = "https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803"
-        self.assertIn(
-            'class="btn btn-gold" href="%s" target="_blank" rel="noopener" data-live-check="home-hero-any-three-49"' % offer,
-            cta,
-        )
-        self.assertIn('data-edit="hero_any_three_49">Get any three AI agents, $49', cta)
+        self.assertNotIn(offer, hero)
+        self.assertNotIn('data-live-check="home-hero-any-three-49"', home)
+        self.assertNotIn('data-edit="hero_any_three_49"', home)
+        self.assertNotIn("Get any three AI agents, $49", home)
         self.assertNotIn("Grok", cta)
-        self.assertLess(cta.index(offer), cta.index("hero_audit_v9"))
         self.assertIn('class="btn btn-primary" href="/book?type=audit&utm_source=site&utm_medium=cta"', cta)
         self.assertIn('data-edit="hero_audit_v9">Book your free Growth Audit', cta)
         self.assertNotIn("hero_pay_note", hero)
@@ -1149,8 +1147,9 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertEqual(home.count(short), 0)
         for key in ("re_pay_note_v9", "jeff_pay_note_v9", "final_pay_note_v9"):
             self.assertNotIn('data-edit="%s"' % key, home)
-        # Three highlighted $49 links: nav, hero, and the entry card. No $149 checkout.
-        self.assertEqual(home.count('href="%s"' % offer), 3)
+        # One $49 checkout link, on the pricing entry card. No $149 checkout.
+        self.assertEqual(home.count('href="%s"' % offer), 1)
+        self.assertEqual(home.count('data-live-check="single-49-cta-2026-12-02"'), 1)
         self.assertNotIn('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"', home)
         self.assertNotIn("Pay $149", home)
         jeff = home.split('id="jeff"', 1)[1].split("</section>", 1)[0]
@@ -1167,6 +1166,9 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertEqual(home.count("Requires your own Grok Bots plan."), 1)
         nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
         self.assertNotIn("Grok", nav)
+        self.assertNotIn(offer, nav)
+        self.assertNotIn('data-live-check="home-nav-any-three-49"', nav)
+        self.assertNotIn("Any three agents, $49", nav)
         self.assertIn("so you get time back.", pricing)
         self.assertIn("$698–875", pricing)
         self.assertIn("$1,398–1,750", pricing)
@@ -1197,6 +1199,8 @@ class HomeLayoutTests(unittest.TestCase):
             'href="https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803" target="_blank" rel="noopener"><span data-edit="entry_49_btn">Get any three, $49</span>',
             entry,
         )
+        self.assertIn('data-live-check="single-49-cta-2026-12-02"', entry)
+        self.assertEqual(entry.count("fZu28s1uz0Yy3Mgaad6g803"), 1)
         self.assertNotIn("buy.stripe.com", plans)
         self.assertNotIn("\u2014", entry)
         self.assertNotIn("max-width:820px", css)
@@ -1221,8 +1225,9 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn("@media(max-width:900px){\n #pricing .entry-offer{width:100%;max-width:440px}\n}", css)
         self.assertIn("@media(max-width:620px){\n #pricing .entry-offer .entry-price{font-size:28px}\n}", css)
         nav = home.split("<nav", 1)[1].split("</nav>", 1)[0]
-        self.assertIn('data-live-check="home-nav-any-three-49"', nav)
-        self.assertIn('data-edit="nav_any_three_49">Any three agents, $49</span>', nav)
+        self.assertNotIn('data-live-check="home-nav-any-three-49"', nav)
+        self.assertNotIn('data-edit="nav_any_three_49"', nav)
+        self.assertNotIn("fZu28s1uz0Yy3Mgaad6g803", nav)
         for path in ("/hub", "/starter-prompts", "/design"):
             other = self.client.get(path).get_data(as_text=True)
             self.assertNotIn("compact-49-box-2026-12-02", other)
@@ -1335,7 +1340,7 @@ class RealResultsTests(unittest.TestCase):
         self.assertNotIn('data-live-check="home-grok-packs-order-sp-layout"', home)
         self.assertNotIn("Your first AI agent, set up with you on a call.", hero)
         self.assertNotIn("$149", hero)
-        self.assertIn("https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803", hero)
+        self.assertNotIn("https://buy.stripe.com/fZu28s1uz0Yy3Mgaad6g803", hero)
         self.assertNotIn("cNicN6c9d7mWfuY8256g801", hero)
         self.assertNotIn("\u2014", hero)
         self.assertNotIn("\u2013", hero)

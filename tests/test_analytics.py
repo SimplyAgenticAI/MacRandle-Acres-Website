@@ -55,7 +55,7 @@ class AnalyticsTests(unittest.TestCase):
         html = self.client.get("/").get_data(as_text=True)
         self.assertNotIn("begin_checkout", html)
         self.assertNotIn("googletagmanager", html)
-        self.assertIn("Get any three AI agents, $49", html)
+        self.assertIn("Get any three, $49", html)
 
     def test_forwarded_for_excludes_the_default_automation_ips(self):
         for header in (
@@ -69,7 +69,7 @@ class AnalyticsTests(unittest.TestCase):
             html = self.client.get("/", headers={"X-Forwarded-For": header}).get_data(as_text=True)
             self.assertNotIn("googletagmanager", html, header)
             self.assertNotIn("begin_checkout", html, header)
-            self.assertIn("Get any three AI agents, $49", html, header)
+            self.assertIn("Get any three, $49", html, header)
         public = self.client.get("/", headers={"X-Forwarded-For": "203.0.113.8"}).get_data(as_text=True)
         self.assertIn("googletagmanager", public)
         self.assertIn("begin_checkout", public)
