@@ -238,9 +238,15 @@ class AiEmployeeTests(unittest.TestCase):
         help = home.split('id="help"', 1)[1].split('id="how-i-work"', 1)[0]
         self.assertIn("real estate", help)
         self.assertIn(
+            "I help small businesses and entrepreneurs get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
+            help,
+        )
+        self.assertNotIn(
             "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
             help,
         )
+        self.assertIn('data-edit="re_p_sb_v2"', help)
+        self.assertIn('data-live-check="broad-subhead-2026-12-03"', help)
         self.assertNotIn("more profitable", help)
         self.assertNotIn("\u2014", help)
         self.assertNotIn('id="real-estate"', home)
@@ -420,7 +426,11 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertNotIn("advisor-near", home)
         self.assertIn('id="quotes" hidden', home)
         self.assertIn("Helping businesses remove friction from growth.", home)
-        self.assertNotIn("small business", home.lower())
+        broad_subhead = (
+            "I help small businesses and entrepreneurs get seen, get conversations going, "
+            "and turn them into clients on Facebook, Instagram and beyond."
+        )
+        self.assertNotIn("small business", home.replace(broad_subhead, "", 1).lower())
         self.assertNotIn("real estate teams", home.lower())
         self.assertIn("Not ready for a call? Join my free community on Skool.", home)
         self.assertNotIn("Most popular", home)

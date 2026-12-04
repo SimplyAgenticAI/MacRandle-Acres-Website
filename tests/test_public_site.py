@@ -87,6 +87,27 @@ class PublicSiteTests(unittest.TestCase):
         self.assertNotRegex(home, r'data-edit="jeff_p"[^_]')
         self.assertNotRegex(home, r'data-edit="foot_copy"[^_]')
 
+    def test_saved_re_p_sb_does_not_replace_the_broad_subhead(self):
+        """A saved re_p_sb override no longer matches an element, so the new sentence shows."""
+        old = (
+            "I help real estate agents get seen, get conversations going, "
+            "and turn them into clients on Facebook, Instagram and beyond."
+        )
+        new = (
+            "I help small businesses and entrepreneurs get seen, get conversations going, "
+            "and turn them into clients on Facebook, Instagram and beyond."
+        )
+        with patch.object(site, "load_content", return_value={"re_p_sb": old}):
+            home = self.client.get("/").get_data(as_text=True)
+        para = re.search(
+            r'<p class="reveal" data-edit="re_p_sb_v2" data-live-check="broad-subhead-2026-12-03">(.*?)</p>',
+            home,
+        )
+        self.assertIsNotNone(para)
+        self.assertEqual(para.group(1), new)
+        self.assertNotRegex(home, r'data-edit="re_p_sb"[^_]')
+        self.assertNotIn(old, para.group(1))
+
     def test_retired_hub_ma_desc_is_left_out_of_page_and_api(self):
         """A saved hub ma_desc never reaches /hub or GET /api/content; ma_desc_lm does."""
         old = (
@@ -923,7 +944,11 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('data-edit="pricing_eyebrow_v2">Pricing</span>', home)
         self.assertIn('data-edit="pricing_h2hi_v2">Ready-to-Run agents</span>', home)
         self.assertIn('data-edit="t1_btn_v2">Start with a free Growth Audit', home)
-        self.assertNotIn("small business", home.lower())
+        broad_subhead = (
+            "I help small businesses and entrepreneurs get seen, get conversations going, "
+            "and turn them into clients on Facebook, Instagram and beyond."
+        )
+        self.assertNotIn("small business", home.replace(broad_subhead, "", 1).lower())
         self.assertIn('data-live-check="old-plans-removed-2026-12-03"', pricing)
         self.assertEqual(pricing.count('class="price-grid"'), 1)
         row = pricing.split('data-live-check="service-offers-2026-12-02"', 1)[1]
@@ -970,7 +995,7 @@ class PublicSiteTests(unittest.TestCase):
             "I help you get seen, get conversations going, and turn them into customers on Facebook, Instagram and beyond.",
             "You tell me what's on your plate and I take it off.",
             "Any three Ready-to-Run AI agents are $49. Four done-for-you services are listed below.",
-            "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
+            "I help small businesses and entrepreneurs get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
             "look great, load fast, and come with booking and contact forms built in",
             "On a free call, I'll look at your profiles, page and posts and tell you the first three things I'd fix.",
             "a growth partner based in Salisbury, MD",
@@ -979,6 +1004,10 @@ class PublicSiteTests(unittest.TestCase):
             '"jobTitle":"Growth Partner"',
         ):
             self.assertIn(phrase, home, phrase)
+        self.assertNotIn(
+            "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
+            home,
+        )
         self.assertNotIn("Black Friday", home)
         self.assertNotIn("through Dec 1", home)
         self.assertNotIn('id="voice"', home)
@@ -1111,13 +1140,20 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("without a pitch or spam", help_html)
         self.assertIn("badges and challenges Meta gives you", help_html)
         self.assertIn(
-            "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
+            "I help small businesses and entrepreneurs get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
             help_html,
         )
+        self.assertNotIn(
+            "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
+            home,
+        )
+        self.assertIn('data-live-check="broad-subhead-2026-12-03"', help_html)
+        self.assertEqual(home.count('data-live-check="broad-subhead-2026-12-03"'), 1)
         self.assertIn('data-live-check="home-tighten-2026-11-29"', help_html)
         self.assertIn('class="reveal"', help_html)
-        for key in ("help_eye", "help_h2hi", "help_lead", "help1_h", "help7_p", "re_p_sb"):
+        for key in ("help_eye", "help_h2hi", "help_lead", "help1_h", "help7_p", "re_p_sb_v2"):
             self.assertIn('data-edit="%s"' % key, help_html)
+        self.assertNotRegex(help_html, r'data-edit="re_p_sb"[^_]')
         for old_heading in (
             "Pinned post",
             "Featured comments and links",
