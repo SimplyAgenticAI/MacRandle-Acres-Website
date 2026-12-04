@@ -124,6 +124,7 @@ class PublicSiteTests(unittest.TestCase):
             "pricing_h2hi": "level of growth",
             "pricing_p_v5": "Done for you, done with you, or I teach you how.",
             "pricing_p_v6": "Any three Ready-to-Run AI agents are $49. Done-for-you services are listed below.",
+            "pricing_p_v7": "Any three Ready-to-Run AI agents are $49. Five done-for-you services are listed below.",
             "entry_49_btn": "Get any three, $49",
         }
         tmp = tempfile.TemporaryDirectory()
@@ -137,7 +138,7 @@ class PublicSiteTests(unittest.TestCase):
         body = api.get_json()["content"]
         for key in (
             "t1_name", "t2_name", "t3_name", "t1_price", "t2_price", "t3_price",
-            "pricing_eyebrow", "pricing_h2hi", "pricing_p_v5", "pricing_p_v6",
+            "pricing_eyebrow", "pricing_h2hi", "pricing_p_v5", "pricing_p_v6", "pricing_p_v7",
         ):
             self.assertNotIn(key, body, key)
         self.assertEqual(body["entry_49_btn"], "Get any three, $49")
@@ -153,8 +154,9 @@ class PublicSiteTests(unittest.TestCase):
         ):
             self.assertNotIn(gone, home, gone)
         self.assertIn('data-edit="pricing_eyebrow_v2">Pricing</span>', home)
-        self.assertIn('data-edit="pricing_p_v7">Any three Ready-to-Run AI agents are $49. Five done-for-you services are listed below.</p>', home)
-        self.assertNotIn("Done-for-you services are listed below.", home.split("Five done-for-you", 1)[0])
+        self.assertIn('data-edit="pricing_p_v8">Any three Ready-to-Run AI agents are $49. Four done-for-you services are listed below.</p>', home)
+        self.assertNotIn("Five done-for-you", home)
+        self.assertNotIn("Done-for-you services are listed below.", home.split("Four done-for-you", 1)[0])
         self.assertIn('data-edit="entry_49_btn">Get any three, $49</span>', home)
         self.assertIn('data-live-check="single-49-cta-2026-12-02"', home)
 
@@ -936,10 +938,11 @@ class PublicSiteTests(unittest.TestCase):
             "https://buy.stripe.com/9B628sa15gXwdmQ0zD6g808",
             "https://buy.stripe.com/5kQfZi4GLfTs2Ic3LP6g805",
             "https://buy.stripe.com/5kQ3cw8X136G4Qkeqt6g806",
-            "https://buy.stripe.com/6oU14o5KP6iS0A46Y16g809",
             "https://buy.stripe.com/dRm5kE4GL7mWciM3LP6g80a",
         ):
             self.assertEqual(home.count('href="%s"' % href), 1, href)
+        self.assertNotIn("https://buy.stripe.com/6oU14o5KP6iS0A46Y16g809", home)
+        self.assertNotIn("Start Meta Ads, $599/mo", home)
         self.assertNotIn("https://buy.stripe.com/00w5kE0qvgXw2Ic4PT6g807", home)
         self.assertNotIn("Never Miss a Lead", home)
 
@@ -966,7 +969,7 @@ class PublicSiteTests(unittest.TestCase):
         for phrase in (
             "I help you get seen, get conversations going, and turn them into customers on Facebook, Instagram and beyond.",
             "You tell me what's on your plate and I take it off.",
-            "Any three Ready-to-Run AI agents are $49. Five done-for-you services are listed below.",
+            "Any three Ready-to-Run AI agents are $49. Four done-for-you services are listed below.",
             "I help real estate agents get seen, get conversations going, and turn them into clients on Facebook, Instagram and beyond.",
             "look great, load fast, and come with booking and contact forms built in",
             "On a free call, I'll look at your profiles, page and posts and tell you the first three things I'd fix.",
@@ -1042,10 +1045,15 @@ class PublicSiteTests(unittest.TestCase):
             "Done-for-you services: Profile and Page Optimization is $499 one time, "
             "Monthly Content Engine is $499 per month, "
             "Local Reach Accelerator is $799 per month, "
-            "Meta Ads is $599 per month (ad spend is billed separately by Meta), "
-            "and Done-for-You Management is $1,997 per month (ad spend is billed separately by Meta).",
+            "and Done-for-You Management is $1,997 per month. "
+            "Each done-for-you service includes Meta Ads setup and management free, "
+            "up to 8 ads a month (about 2 a week). "
+            "Your ad budget is paid directly to Meta.",
             llms,
         )
+        self.assertNotIn("Meta Ads is $599", llms)
+        self.assertNotIn("$599", llms)
+        self.assertNotIn("6oU14o5KP6iS0A46Y16g809", llms)
         self.assertNotIn("Never Miss a Lead", llms)
         for gone in (
             "Momentum",
@@ -1133,7 +1141,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('data-edit="step1_h"', how_html)
         self.assertIn('class="work-steps"', how_html)
         pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
-        self.assertIn("Any three Ready-to-Run AI agents are $49. Five done-for-you services are listed below.", pricing)
+        self.assertIn("Any three Ready-to-Run AI agents are $49. Four done-for-you services are listed below.", pricing)
         self.assertNotIn("Done for you, done with you, or I teach you how.", pricing)
         self.assertNotIn("No two clients are the same.", pricing)
         self.assertNotIn("Monthly plans. Pick how much you want me to take on.", pricing)
@@ -1330,24 +1338,38 @@ class HomeLayoutTests(unittest.TestCase):
             self.assertNotIn("#pricing .entry-offer", other)
 
     def test_done_for_you_service_offers(self):
-        """Five service cards sit under the $49 card, each with one checkout link."""
+        """Four service cards sit under the $49 card, each with one checkout link and the free Meta Ads bonus."""
         home = self._home()
+        css = self._css(home)
         pricing = home.split('id="pricing"', 1)[1].split('id="offer-faq"', 1)[0]
+        bonus = (
+            "Bonus: Meta Ads setup and management included free, "
+            "up to 8 ads a month (about 2 a week). "
+            "Your ad budget is paid directly to Meta."
+        )
+        removed_meta = "https://buy.stripe.com/6oU14o5KP6iS0A46Y16g809"
         self.assertEqual(home.count('data-live-check="service-offers-2026-12-02"'), 1)
-        self.assertEqual(home.count('data-live-check="five-services-2026-12-03"'), 1)
-        self.assertIn('class="price-grid" data-live-check="five-services-2026-12-03"', pricing)
+        self.assertEqual(home.count('data-live-check="five-services-2026-12-03"'), 0)
+        self.assertEqual(home.count('data-live-check="four-services-meta-bonus-2026-12-03"'), 1)
+        self.assertIn('class="price-grid" data-live-check="four-services-meta-bonus-2026-12-03"', pricing)
         self.assertLess(pricing.index("Done-for-you services"), pricing.index('class="price-grid"'))
         self.assertNotIn("Momentum", pricing)
         self.assertNotIn("Rainmaker Elite", pricing)
+        self.assertNotIn("Five done-for-you", pricing)
         self.assertLess(
             pricing.index('data-live-check="service-offers-2026-12-02"'),
             pricing.index("Start with a free Growth Audit"),
         )
         self.assertLess(
-            pricing.index('data-live-check="five-services-2026-12-03"'),
+            pricing.index('data-live-check="four-services-meta-bonus-2026-12-03"'),
             pricing.index("Start with a free Growth Audit"),
         )
-        row = pricing.split('data-live-check="five-services-2026-12-03"', 1)[1]
+        entry = pricing.split('data-live-check="four-services-meta-bonus-2026-12-03"', 1)[0]
+        self.assertIn('data-live-check="compact-49-box-2026-12-02"', entry)
+        self.assertNotIn("meta-bonus-2026-12-03", entry)
+        self.assertNotIn(bonus, entry)
+        self.assertNotIn("Bonus:", entry)
+        row = pricing.split('data-live-check="four-services-meta-bonus-2026-12-03"', 1)[1]
         row = row.split("Start with a free Growth Audit", 1)[0]
         offers = (
             (
@@ -1375,25 +1397,21 @@ class HomeLayoutTests(unittest.TestCase):
                 "Daily organic posts in local and niche Facebook groups, on top of your Monthly Content Engine posts, with a goal of reaching hundreds of thousands of local people.",
             ),
             (
-                "https://buy.stripe.com/6oU14o5KP6iS0A46Y16g809",
-                "Start Meta Ads, $599/mo",
-                "Meta Ads",
-                "$599",
-                "/mo",
-                "Strategy and management of your Meta ad campaigns, including audiences, creatives and testing. Ad spend is billed separately and directly by Meta.",
-            ),
-            (
                 "https://buy.stripe.com/dRm5kE4GL7mWciM3LP6g80a",
                 "Start Done-for-You Management, $1,997/mo",
                 "Done-for-You Management",
                 "$1,997",
                 "/mo",
-                "Everything above, run for you each month: profile optimization, content creation, organic group posting and Meta ads. Ad spend is billed separately by Meta.",
+                "Everything above, run for you each month: profile optimization, content creation and organic group posting.",
             ),
         )
         names = re.findall(r'<div class="tname">(.*?)</div>', row)
         self.assertEqual(names, [item[2] for item in offers])
-        self.assertEqual(row.count('class="tier'), 5)
+        self.assertEqual(row.count('class="tier'), 4)
+        self.assertEqual(row.count(bonus), 4)
+        self.assertEqual(home.count(bonus), 4)
+        self.assertEqual(home.count('data-live-check="meta-bonus-2026-12-03"'), 4)
+        self.assertEqual(row.count('class="meta-bonus"'), 4)
         href_at = []
         for href, label, name, amount, period, desc in offers:
             self.assertEqual(home.count(href), 1, href)
@@ -1405,9 +1423,25 @@ class HomeLayoutTests(unittest.TestCase):
             self.assertIn('<span class="amt">%s</span>' % amount, card)
             self.assertIn('<span class="per">%s</span>' % period, card)
             self.assertIn(desc, card)
+            self.assertEqual(card.count(bonus), 1)
+            self.assertIn('class="meta-bonus" data-live-check="meta-bonus-2026-12-03"', card)
         self.assertEqual(href_at, sorted(href_at))
         self.assertIn('class="tier feature reveal', row)
-        self.assertLess(row.index(">Meta Ads</div>"), row.index('class="tier feature'))
+        self.assertLess(row.index(">Local Reach Accelerator</div>"), row.index('class="tier feature'))
+        self.assertNotIn(">Meta Ads</div>", home)
+        self.assertNotIn("Start Meta Ads", home)
+        self.assertNotIn("$599", home)
+        self.assertNotIn(removed_meta, home)
+        self.assertNotIn("and Meta ads.", row)
+        self.assertNotIn("Ad spend is billed separately", row)
+        self.assertIn(
+            "#pricing .service-offers .price-grid{text-align:left;grid-template-columns:repeat(4,minmax(0,1fr))}",
+            css,
+        )
+        self.assertIn(
+            "@media(max-width:700px){\n #pricing .service-offers .price-grid{grid-template-columns:1fr;max-width:440px;margin:0 auto}",
+            css,
+        )
         self.assertNotIn("\u2014", row)
         self.assertNotIn("every other day", row)
         self.assertNotIn("a million local people", row)
@@ -1442,15 +1476,18 @@ class HomeLayoutTests(unittest.TestCase):
             self.assertNotIn(gone, home)
         removed = "https://buy.stripe.com/00w5kE0qvgXw2Ic4PT6g807"
         for path in (
-            "/hub", "/starter-prompts", "/design", "/book", "/thank-you",
+            "/", "/hub", "/starter-prompts", "/design", "/book", "/thank-you",
             "/llms.txt", "/privacy", "/terms", "/ai-employee/start",
         ):
-            other = self.client.get(path).get_data(as_text=True)
-            self.assertNotIn("service-offers-2026-12-02", other, path)
-            self.assertNotIn("Never Miss a Lead", other, path)
+            other = home if path == "/" else self.client.get(path).get_data(as_text=True)
+            if path != "/":
+                self.assertNotIn("service-offers-2026-12-02", other, path)
+                self.assertNotIn("Never Miss a Lead", other, path)
+                for href, _label, _name, _amount, _period, _desc in offers:
+                    self.assertNotIn(href, other, path)
             self.assertNotIn(removed, other, path)
-            for href, _label, _name, _amount, _period, _desc in offers:
-                self.assertNotIn(href, other, path)
+            self.assertNotIn(removed_meta, other, path)
+            self.assertNotIn("Start Meta Ads, $599/mo", other, path)
 
     def test_design_page_has_free_quote_not_149(self):
         """The web design form offers a free quote; the $149 agent setup lives elsewhere."""

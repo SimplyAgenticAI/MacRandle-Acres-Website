@@ -256,19 +256,21 @@ section{position:relative;padding:40px 0}
  #pricing .entry-offer .entry-price{font-size:28px}
 }
 #pricing .service-offers{margin-top:40px;text-align:center}
-#pricing .service-offers .price-grid{text-align:left;grid-template-columns:repeat(6,minmax(0,1fr))}
-#pricing .service-offers .price-grid > .tier{grid-column:span 2;min-width:0}
-#pricing .service-offers .price-grid > .tier:nth-child(4){grid-column:2 / span 2}
-#pricing .service-offers .price-grid > .tier:nth-child(5){grid-column:4 / span 2}
-#pricing .service-offers .tier .tname{min-height:2.4em;line-height:1.2}
+#pricing .service-offers .price-grid{text-align:left;grid-template-columns:repeat(4,minmax(0,1fr))}
+#pricing .service-offers .price-grid > .tier{min-width:0;padding:22px 16px}
+#pricing .service-offers .tier .tname{min-height:2.6em;line-height:1.2;font-size:17px}
 #pricing .service-offers .tier .price{margin:8px 0 14px}
-#pricing .service-offers .tier .tdesc{min-height:0}
-#pricing .service-offers .btn{white-space:normal;line-height:1.35;padding:12px 14px}
-@media(max-width:900px){
+#pricing .service-offers .tier .tdesc{min-height:0;margin-bottom:12px}
+#pricing .service-offers .tier .meta-bonus{margin-top:auto;margin-bottom:14px;font-size:12px;line-height:1.45;font-weight:600;color:var(--green-d);background:rgba(199,154,59,.16);border-left:3px solid var(--gold-d);border-radius:8px;padding:8px 10px}
+#pricing .service-offers .tier.feature .meta-bonus{color:var(--cream);background:rgba(224,184,98,.18);border-left-color:var(--gold-l)}
+#pricing .service-offers .btn{white-space:normal;line-height:1.35;padding:12px 14px;margin-top:0}
+@media(max-width:1100px){
+ #pricing .service-offers .price-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-width:720px;margin:0 auto}
+}
+@media(max-width:700px){
  #pricing .service-offers .price-grid{grid-template-columns:1fr;max-width:440px;margin:0 auto}
- #pricing .service-offers .price-grid > .tier,
- #pricing .service-offers .price-grid > .tier:nth-child(4),
- #pricing .service-offers .price-grid > .tier:nth-child(5){grid-column:auto}
+ #pricing .service-offers .tier .tname{font-size:22px;min-height:0}
+ #pricing .service-offers .price-grid > .tier{padding:32px 28px}
 }
 
 /* Final CTA */
@@ -797,7 +799,7 @@ footer{position:relative}
   <div class="sec-head">
    <span class="eyebrow reveal" data-edit="pricing_eyebrow_v2">Pricing</span>
    <h2 class="reveal"><span class="accent-text" data-edit="pricing_h2hi_v2">Ready-to-Run agents</span> and done-for-you services</h2>
-   <p class="reveal" data-edit="pricing_p_v7">Any three Ready-to-Run AI agents are $49. Five done-for-you services are listed below.</p>
+   <p class="reveal" data-edit="pricing_p_v8">Any three Ready-to-Run AI agents are $49. Four done-for-you services are listed below.</p>
   </div>
   <div class="entry-offer reveal" data-live-check="compact-49-box-2026-12-02">
    <!-- data-live-check="home-entry-any-three-49" -->
@@ -810,35 +812,33 @@ footer{position:relative}
   </div>
   <div class="service-offers" data-live-check="service-offers-2026-12-02">
    <span class="eyebrow reveal">Done-for-you services</span>
-   <div class="price-grid" data-live-check="five-services-2026-12-03">
+   <div class="price-grid" data-live-check="four-services-meta-bonus-2026-12-03">
     <div class="tier reveal d1">
      <div class="tname">Profile and Page Optimization</div>
      <div class="price"><span class="now"><span class="amt">$499</span> <span class="per">one time</span></span></div>
      <div class="tdesc">I optimize your bio, cover photo, keywords, SEO and pinned post on Facebook and your other platforms.</div>
+     <p class="meta-bonus" data-live-check="meta-bonus-2026-12-03">Bonus: Meta Ads setup and management included free, up to 8 ads a month (about 2 a week). Your ad budget is paid directly to Meta.</p>
      <a class="btn btn-gold" href="https://buy.stripe.com/9B628sa15gXwdmQ0zD6g808" target="_blank" rel="noopener">Get Profile and Page Optimization, $499</a>
     </div>
     <div class="tier reveal d2">
      <div class="tname">Monthly Content Engine</div>
      <div class="price"><span class="now"><span class="amt">$499</span> <span class="per">/mo</span></span></div>
      <div class="tdesc" data-live-check="service-copy-2026-12-03">A month of posts planned, designed and scheduled for posting every day on Facebook, Instagram, LinkedIn, TikTok and YouTube.</div>
+     <p class="meta-bonus" data-live-check="meta-bonus-2026-12-03">Bonus: Meta Ads setup and management included free, up to 8 ads a month (about 2 a week). Your ad budget is paid directly to Meta.</p>
      <a class="btn btn-gold" href="https://buy.stripe.com/5kQfZi4GLfTs2Ic3LP6g805" target="_blank" rel="noopener">Start Monthly Content Engine, $499/mo</a>
     </div>
     <div class="tier reveal d3">
      <div class="tname">Local Reach Accelerator</div>
      <div class="price"><span class="now"><span class="amt">$799</span> <span class="per">/mo</span></span></div>
      <div class="tdesc">Daily organic posts in local and niche Facebook groups, on top of your Monthly Content Engine posts, with a goal of reaching hundreds of thousands of local people.</div>
+     <p class="meta-bonus" data-live-check="meta-bonus-2026-12-03">Bonus: Meta Ads setup and management included free, up to 8 ads a month (about 2 a week). Your ad budget is paid directly to Meta.</p>
      <a class="btn btn-gold" href="https://buy.stripe.com/5kQ3cw8X136G4Qkeqt6g806" target="_blank" rel="noopener">Start Local Reach Accelerator, $799/mo</a>
     </div>
-    <div class="tier reveal d1">
-     <div class="tname">Meta Ads</div>
-     <div class="price"><span class="now"><span class="amt">$599</span> <span class="per">/mo</span></span></div>
-     <div class="tdesc">Strategy and management of your Meta ad campaigns, including audiences, creatives and testing. Ad spend is billed separately and directly by Meta.</div>
-     <a class="btn btn-gold" href="https://buy.stripe.com/6oU14o5KP6iS0A46Y16g809" target="_blank" rel="noopener">Start Meta Ads, $599/mo</a>
-    </div>
-    <div class="tier feature reveal d2">
+    <div class="tier feature reveal d1">
      <div class="tname">Done-for-You Management</div>
      <div class="price"><span class="now"><span class="amt">$1,997</span> <span class="per">/mo</span></span></div>
-     <div class="tdesc">Everything above, run for you each month: profile optimization, content creation, organic group posting and Meta ads. Ad spend is billed separately by Meta.</div>
+     <div class="tdesc">Everything above, run for you each month: profile optimization, content creation and organic group posting.</div>
+     <p class="meta-bonus" data-live-check="meta-bonus-2026-12-03">Bonus: Meta Ads setup and management included free, up to 8 ads a month (about 2 a week). Your ad budget is paid directly to Meta.</p>
      <a class="btn btn-gold" href="https://buy.stripe.com/dRm5kE4GL7mWciM3LP6g80a" target="_blank" rel="noopener">Start Done-for-You Management, $1,997/mo</a>
     </div>
    </div>
