@@ -13,7 +13,7 @@ The work fits service businesses, local businesses, and creators. The plan follo
 
 ## Services
 
-- Marketing and growth advisory. Done-for-you services: Profile and Page Optimization is $499 one time, Monthly Content Engine is $499 per month, Local Reach Accelerator is $799 per month, Meta Ads is $599 per month (ad spend is billed separately by Meta), and Done-for-You Management is $1,997 per month (ad spend is billed separately by Meta).
+- Marketing and growth advisory. Done-for-you services: Profile and Page Optimization is $499 one time, Monthly Content Engine is $499 per month, Local Reach Accelerator is $799 per month, and Done-for-You Management is $1,997 per month. Each done-for-you service includes Meta Ads setup and management free, up to 8 ads a month (about 2 a week). Your ad budget is paid directly to Meta.
 - Web design. Custom websites, designed and built to turn visitors into clients, including hosting and launch.
 - App development. Custom web apps and mobile apps, from a simple build to a full custom product.
 - AI Virtual Employee Setup. Your first AI agent, set up with you on a call, for $149 one-time. It is built around the work that takes the most space on your plate (emails, posting, follow-ups, scheduling), and it is working by the end of the call.

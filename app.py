@@ -352,7 +352,7 @@ RETIRED_CONTENT_KEYS = {
         "t2_li1", "t2_li2", "t2_li3", "t2_li4",
         "t3_name", "t3_desc", "t3_price",
         "t3_li1", "t3_li2", "t3_li3", "t3_li4", "t3_li5",
-        "pricing_eyebrow", "pricing_h2hi", "pricing_p_v5", "pricing_p_v6",
+        "pricing_eyebrow", "pricing_h2hi", "pricing_p_v5", "pricing_p_v6", "pricing_p_v7",
     },
 }
 
