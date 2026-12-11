@@ -29,6 +29,14 @@ def _canonical(html):
     return match.group(1) if match else ""
 
 
+def _sign_in(client, nxt="/"):
+    site._RL.pop("login", None)
+    page = client.get("/admin/login?next=" + nxt)
+    token = re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+    client.post("/admin/login", data={"password": "test-admin", "next": nxt, "csrf": token})
+    return token
+
+
 def _booking_mismatches(html):
     bad = []
     for match in re.finditer(r"<a\b([^>]*)>(.*?)</a>", html, re.I | re.S):
@@ -248,9 +256,10 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("Manage or cancel a booked call", _meta_description(cancel))
         self.assertEqual(_canonical(cancel), ORIGIN + "/book/cancel")
 
-        room = self.client.get("/m/Room_1").get_data(as_text=True)
-        self.assertIn("Join your booked video call", _meta_description(room))
-        self.assertEqual(_canonical(room), ORIGIN + "/m/Room_1")
+        room = self.client.get("/m/Room_1")
+        self.assertEqual(room.status_code, 404)
+        self.assertEqual(room.headers.get("X-Robots-Tag"), "noindex")
+        self.assertIn('name="robots" content="noindex"', room.get_data(as_text=True))
 
         missing_audit = self.client.get("/audit/missing")
         self.assertEqual(missing_audit.status_code, 404)
@@ -263,9 +272,10 @@ class PublicSiteTests(unittest.TestCase):
         score_path = os.path.join(tmp.name, "scorecards.json")
         audit_path = os.path.join(tmp.name, "audits.json")
         with patch.object(site, "SCORECARDS_PATH", score_path), patch.object(site, "AUDITS_PATH", audit_path):
-            self.client.post("/admin/login", data={"password": "test-admin", "next": "/"})
+            token = _sign_in(self.client)
             created = self.client.post("/api/scorecard", json={
-                "client": "Ada Lovelace", "month": "November 2026", "note": "", "metrics": {}})
+                "client": "Ada Lovelace", "month": "November 2026", "note": "", "metrics": {}},
+                headers={"X-CSRF-Token": token})
             self.assertEqual(created.status_code, 200)
             sid = created.get_json()["id"]
             card = self.client.get("/s/" + sid).get_data(as_text=True)
@@ -273,7 +283,8 @@ class PublicSiteTests(unittest.TestCase):
             self.assertEqual(_canonical(card), ORIGIN + "/s/" + sid)
             self.assertIn('href="/book"', card)
 
-            new_audit = self.client.post("/admin/audits/new", data={"client": "Ada Lovelace"})
+            new_audit = self.client.post(
+                "/admin/audits/new", data={"client": "Ada Lovelace", "csrf": token})
             self.assertIn(new_audit.status_code, (301, 302))
             aid = new_audit.headers["Location"].rstrip("/").split("/")[-1]
             report = self.client.get("/audit/" + aid).get_data(as_text=True)
@@ -898,7 +909,7 @@ class PublicSiteTests(unittest.TestCase):
             self.assertEqual(shaped.status_code, 200)
             self.assertEqual(shaped.get_data(as_text=True).count('data-to="0"'), 5)
 
-            self.client.post("/admin/login", data={"password": "test-admin", "next": "/"})
+            token = _sign_in(self.client)
             created = self.client.post("/api/scorecard", json={
                 "client": "Ada Lovelace",
                 "month": "November 2026",
@@ -912,7 +923,7 @@ class PublicSiteTests(unittest.TestCase):
                     "calls": 99,
                     "appointments": 88,
                 },
-            })
+            }, headers={"X-CSRF-Token": token})
             self.assertEqual(created.status_code, 200)
             sid = created.get_json()["id"]
             with open(score_path, encoding="utf-8") as f:
@@ -1806,7 +1817,10 @@ class AuditFixesTests(unittest.TestCase):
             self.assertIn('href="/admin/logout?next=/"', html, path)
             self.assertNotIn(">Admin sign-in</a>", html, path)
         with patch.object(site, "AUDITS_PATH", audit_path):
-            created = self.client.post("/admin/audits/new", data={"client": "Logout Check"})
+            with self.client.session_transaction() as sess:
+                csrf = sess["ai_csrf"]
+            created = self.client.post(
+                "/admin/audits/new", data={"client": "Logout Check", "csrf": csrf})
             self.assertIn(created.status_code, (301, 302))
             editor = self.client.get(created.headers["Location"])
             self.assertEqual(editor.status_code, 200)

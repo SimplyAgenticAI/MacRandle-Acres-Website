@@ -28,6 +28,8 @@ Environment variables (set these on Render → Environment):
   ANALYTICS_EXCLUDE_IPS — comma-separated client IPs that skip Google
                     Analytics. When unset, the automation computer's current
                     addresses are excluded. Replace the list when that IP changes.
+  SESSION_COOKIE_INSECURE: set to 1 only for local http development.
+                    Leave it unset on Render so the admin cookie stays Secure.
 """
 import ipaddress
 import os
@@ -36,6 +38,8 @@ import json
 import hmac
 import hashlib
 import secrets
+import tempfile
+import threading
 from urllib.parse import quote
 
 from flask import (Flask, abort, request, session, redirect, jsonify,
@@ -97,6 +101,20 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or os.urandom(24)
 ADMIN_PASSWORD = (os.getenv("ADMIN_PASSWORD") or "").strip()
 
+
+def session_cookie_secure():
+    """True unless local http development explicitly opts out.
+
+    SESSION_COOKIE_INSECURE=1 is the only switch. Tests and Render leave it unset.
+    """
+    flag = (os.getenv("SESSION_COOKIE_INSECURE") or "").strip().lower()
+    return flag not in ("1", "true", "yes", "on")
+
+
+app.config["SESSION_COOKIE_SECURE"] = session_cookie_secure()
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+
 import time as _time
 
 
@@ -107,12 +125,89 @@ def _security_headers(resp):
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    resp.headers.setdefault("Content-Security-Policy-Report-Only", _csp_report_only())
     return resp
 
 
+def _csp_report_only():
+    """Report-only policy for what the public pages actually load. Not enforced."""
+    return "; ".join((
+        "default-src 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com "
+        "https://www.google-analytics.com https://connect.facebook.net https://meet.jit.si",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: https://www.google-analytics.com https://www.googletagmanager.com "
+        "https://www.facebook.com https://connect.facebook.net https://www.google.com",
+        "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com "
+        "https://www.googletagmanager.com https://www.google.com https://stats.g.doubleclick.net "
+        "https://www.facebook.com https://connect.facebook.net https://meet.jit.si "
+        "https://checkout.stripe.com https://buy.stripe.com https://api.stripe.com",
+        "frame-src https://meet.jit.si https://www.facebook.com https://js.stripe.com "
+        "https://hooks.stripe.com https://checkout.stripe.com https://buy.stripe.com",
+        "form-action 'self' https://checkout.stripe.com https://buy.stripe.com",
+        "media-src 'self' https://meet.jit.si blob:",
+    ))
+
+
+def _forwarded_for_parts():
+    header = request.headers.get("X-Forwarded-For", "")
+    return [part.strip() for part in header.split(",") if part.strip()]
+
+
+def _cloudflare_client_ip():
+    """Visitor address when this request came through Cloudflare.
+
+    Public Render traffic always passes through Cloudflare, which sets CF-Ray
+    and Render forwards that header:
+    https://render.com/docs/uptime-best-practices
+
+    Cloudflare adds CF-Connecting-IP (True-Client-IP is the enterprise alias).
+    A client that sends its own CF-Connecting-IP on a public request is
+    rejected with HTTP 403 (Cloudflare error 1000); the header is not
+    forwarded. Presence of CF-Connecting-IP alone is not enough: private
+    network requests skip Cloudflare and can set the header themselves.
+    https://render.com/articles/host-pocketbase-on-render
+    """
+    if not (request.headers.get("CF-Ray") or "").strip():
+        return ""
+    for name in ("CF-Connecting-IP", "True-Client-IP"):
+        value = (request.headers.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
 def client_ip():
-    xff = request.headers.get("X-Forwarded-For", "")
-    return (xff.split(",")[0].strip() if xff else request.remote_addr) or "?"
+    """Per-visitor address for rate limits.
+
+    On public Render traffic, use the Cloudflare client header. That is one
+    address per visitor, and a forged X-Forwarded-For cannot change it.
+
+    Do not use the rightmost X-Forwarded-For hop. Render's load balancer sits
+    behind Cloudflare, so that hop is a shared proxy and would put many
+    visitors in one bucket. Do not use the leftmost hop on that path either:
+    Cloudflare appends to X-Forwarded-For, so the caller controls the first
+    entry (same Render article).
+
+    With no Cloudflare marker (local runs and the test client), use the first
+    X-Forwarded-For value. Render's own note on this header is that they set
+    the first address to the client they accepted. With no forwarded header,
+    use the socket address.
+
+    Analytics exclusion still inspects the whole chain in request_client_ips()
+    so a known address is skipped wherever it sits. That is separate from the
+    rate-limit key.
+    """
+    cloudflare = _cloudflare_client_ip()
+    if cloudflare:
+        return cloudflare
+    parts = _forwarded_for_parts()
+    if parts:
+        return parts[0]
+    return request.remote_addr or "?"
 
 
 NOTRACK_COOKIE = "mra_notrack"
@@ -225,6 +320,212 @@ def rate_ok(bucket, key, limit, window):
             if not d[k] or now - d[k][-1] > window:
                 d.pop(k, None)
     return True
+
+
+# Rolling copies of the last good JSON store. Kept between 5 and 10.
+JSON_BACKUP_KEEP = 8
+_STORE_LOCKS = {}
+_STORE_GUARD = threading.Lock()
+
+
+class JsonStoreError(Exception):
+    """A JSON data file could not be saved safely."""
+
+
+def _store_lock(path):
+    key = os.path.abspath(path)
+    with _STORE_GUARD:
+        lock = _STORE_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _STORE_LOCKS[key] = lock
+        return lock
+
+
+def _empty_store(expect):
+    if expect is dict:
+        return {}
+    return []
+
+
+def _near_empty_store(data):
+    """A document this small is how a failed load used to wipe a whole file."""
+    if isinstance(data, (list, dict)):
+        return len(data) <= 1
+    return True
+
+
+def _store_stamp():
+    return _time.strftime("%Y%m%dT%H%M%S", _time.gmtime()) + "%06dZ-%s" % (
+        (_time.time_ns() // 1000) % 1000000, secrets.token_hex(3))
+
+
+def _read_json_file(path, expect):
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read()
+        data = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None, None
+    if expect is list and not isinstance(data, list):
+        return None, None
+    if expect is dict and not isinstance(data, dict):
+        return None, None
+    return raw, data
+
+
+def _atomic_write_bytes(path, payload):
+    """Write payload via a temp file in the same directory, fsync, then replace."""
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(
+        prefix="." + os.path.basename(path) + ".",
+        suffix=".tmp.json",
+        dir=directory,
+    )
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+        tmp = ""
+        try:
+            dirfd = os.open(directory, os.O_RDONLY)
+            try:
+                os.fsync(dirfd)
+            finally:
+                os.close(dirfd)
+        except OSError:
+            app.logger.exception("Could not fsync directory for %s", path)
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _sidecar_paths(path, kind):
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    prefix = os.path.basename(path) + "." + kind + "."
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return []
+    found = [os.path.join(directory, name) for name in names if name.startswith(prefix)]
+    found.sort()
+    return found
+
+
+def _backup_paths(path):
+    return _sidecar_paths(path, "bak")
+
+
+def _corrupt_sidecars(path):
+    return _sidecar_paths(path, "corrupt")
+
+
+def _write_backup(path, raw):
+    dest = path + ".bak." + _store_stamp() + ".json"
+    _atomic_write_bytes(dest, raw)
+    extras = _backup_paths(path)[:-JSON_BACKUP_KEEP]
+    for old in extras:
+        try:
+            os.remove(old)
+        except OSError:
+            app.logger.exception("Could not prune JSON backup %s", old)
+
+
+def _quarantine_corrupt(path):
+    dest = path + ".corrupt." + _store_stamp() + ".json"
+    os.replace(path, dest)
+    app.logger.error("Moved corrupt JSON store aside to %s", dest)
+    return dest
+
+
+def _newest_backup(path, expect):
+    for backup in reversed(_backup_paths(path)):
+        raw, data = _read_json_file(backup, expect)
+        if raw is not None:
+            return raw, data, backup
+    return None
+
+
+def _restore_backup(path, expect, quarantine):
+    found = _newest_backup(path, expect)
+    if found is None:
+        return None
+    raw, data, backup = found
+    app.logger.error(
+        "Recovering JSON store %s from backup %s", path, os.path.basename(backup))
+    try:
+        if quarantine and os.path.isfile(path):
+            _quarantine_corrupt(path)
+        _atomic_write_bytes(path, raw)
+    except Exception:
+        app.logger.exception("Could not restore JSON store %s onto disk", path)
+    return data
+
+
+def load_json_store(path, expect):
+    """Load a JSON list or dict.
+
+    A missing file is empty. A corrupt file is recovered from the newest valid
+    backup, and the corrupt bytes are moved aside. With no backup, the corrupt
+    file is left in place and an empty document is returned. save_json_store
+    will not replace that file with a near-empty document.
+    """
+    with _store_lock(path):
+        if os.path.isfile(path):
+            raw, data = _read_json_file(path, expect)
+            if raw is not None:
+                return data
+            restored = _restore_backup(path, expect, quarantine=True)
+            if restored is not None:
+                return restored
+            app.logger.error(
+                "JSON store %s is corrupt and has no valid backup; leaving the file in place",
+                path)
+            return _empty_store(expect)
+        if _corrupt_sidecars(path):
+            restored = _restore_backup(path, expect, quarantine=False)
+            if restored is not None:
+                return restored
+        return _empty_store(expect)
+
+
+def save_json_store(path, data, indent=None, backups=True):
+    """Atomically replace path with JSON.
+
+    Data stores keep a rolling backup of the previous good file and refuse to
+    replace a corrupt file with a near-empty document. Content overrides pass
+    backups=False: a save is atomic, and a corrupt content file still means
+    there is no override until an admin saves a new one.
+    """
+    payload = json.dumps(data, ensure_ascii=False, indent=indent).encode("utf-8")
+    try:
+        with _store_lock(path):
+            if backups and os.path.isfile(path):
+                if isinstance(data, list):
+                    expect = list
+                elif isinstance(data, dict):
+                    expect = dict
+                else:
+                    expect = None
+                raw, _parsed = _read_json_file(path, expect)
+                if raw is None:
+                    if _near_empty_store(data):
+                        raise JsonStoreError(
+                            "Refusing to overwrite corrupt JSON store %s with a near-empty document"
+                            % path)
+                    _quarantine_corrupt(path)
+                else:
+                    _write_backup(path, raw)
+            _atomic_write_bytes(path, payload)
+    except Exception as exc:
+        app.logger.exception("Could not save JSON store %s: %s", path, exc)
+        raise
 
 
 @app.route("/robots.txt")
@@ -382,8 +683,9 @@ def load_content(page="main"):
 
 
 def save_content(page, data):
-    with open(_content_path(page), "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    # Atomic only. A missing or corrupt content file still means "no override"
+    # (load_content returns {}), and a backup must not resurrect an old one.
+    save_json_store(_content_path(page), data, indent=2, backups=False)
 
 
 _SCRIPT_RE = re.compile(r"<script.*?</script\s*>", re.I | re.S)
@@ -516,8 +818,9 @@ def render_page(page):
         html = html.replace('<div class="eb-actions">',
                             '<div class="eb-actions">' + logout, 1)
     payload = json.dumps(load_content(page), ensure_ascii=False).replace("</", "<\\/")
-    inject = ("<script>window.__ADMIN__=%s;window.__CONTENT__=%s;window.__PAGE__=%s;</script>"
-              % ("true" if is_admin else "false", payload, json.dumps(page)))
+    csrf_bit = ("window.__CSRF__=%s;" % json.dumps(_csrf_token())) if is_admin else ""
+    inject = ("<script>window.__ADMIN__=%s;window.__CONTENT__=%s;window.__PAGE__=%s;%s</script>"
+              % ("true" if is_admin else "false", payload, json.dumps(page), csrf_bit))
     # Don't track the signed-in owner (keeps your own visits out of the stats)
     theme = seasonal.current_theme(preview=request.args.get("theme"))
     html = seasonal.stamp_html(html, theme)
@@ -723,6 +1026,9 @@ def api_content():
         return jsonify(ok=True, content=load_content(page))
     if not session.get("admin"):
         return jsonify(ok=False, error="unauthorized"), 401
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     body = request.get_json(silent=True)
     if isinstance(body, dict) and "page" in body and "content" in body:
         page, incoming = body.get("page"), body.get("content")
@@ -734,6 +1040,8 @@ def api_content():
         return jsonify(ok=False, error="bad payload"), 400
     current = load_content(page)
     for key, val in incoming.items():
+        if str(key) == "csrf":
+            continue
         current[str(key)] = sanitize(val)
     _drop_retired_content(page, current)
     save_content(page, current)
@@ -771,15 +1079,69 @@ def _admin_tool_page(html, nxt="/"):
     return html
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_formula_safe(value):
+    """Stop a spreadsheet from treating a lead cell as a formula."""
+    text = "" if value is None else str(value)
+    if text[:1] in _CSV_FORMULA_PREFIXES:
+        return "'" + text
+    return text
+
+
+def _admin_password_ok(given):
+    """Constant-time check. Both sides are hashed so length does not leak."""
+    given = given if isinstance(given, str) else ""
+    actual = hashlib.sha256(given.encode("utf-8")).digest()
+    expected = hashlib.sha256(ADMIN_PASSWORD.encode("utf-8")).digest()
+    return hmac.compare_digest(actual, expected)
+
+
+def _csrf_token():
+    """Session token shared by admin forms and the public upgrade form."""
+    if not session.get("ai_csrf"):
+        session["ai_csrf"] = secrets.token_urlsafe(32)
+    return session.get("ai_csrf") or ""
+
+
+def _csrf_field():
+    return "<input type='hidden' name='csrf' value='%s'>" % _esc(_csrf_token())
+
+
+def _submitted_csrf():
+    header = (request.headers.get("X-CSRF-Token") or "").strip()
+    if header:
+        return header
+    form_token = request.form.get("csrf")
+    if form_token:
+        return form_token
+    data = request.get_json(silent=True)
+    if isinstance(data, dict) and data.get("csrf"):
+        return data.get("csrf")
+    return ""
+
+
+def _csrf_forbidden():
+    """403 when the session token is missing or wrong. Caller must not change data."""
+    if _ai_csrf_ok(_submitted_csrf()):
+        return None
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify(ok=False, error="Forbidden"), 403
+    return Response("Forbidden", status=403, mimetype="text/plain")
+
+
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
     nxt = _safe_next(request.values.get("next"))
     if not ADMIN_PASSWORD:
         return _login_page("Editing isn't configured yet — set the ADMIN_PASSWORD environment variable.", nxt), 200
     if request.method == "POST":
+        if not _ai_csrf_ok(_submitted_csrf()):
+            return _login_page("Your session expired. Refresh this page and try again.", nxt), 403
         if not rate_ok("login", client_ip(), 8, 900):
             return _login_page("Too many attempts. Please wait a few minutes and try again.", nxt), 429
-        if request.form.get("password", "") == ADMIN_PASSWORD:
+        if _admin_password_ok(request.form.get("password", "")):
             session["admin"] = True
             return redirect(nxt)
         return _login_page("Incorrect password.", nxt), 401
@@ -794,7 +1156,8 @@ def admin_logout():
 
 def _login_page(message, nxt="/"):
     note = ("<p class='err'>%s</p>" % message) if message else ""
-    html = LOGIN_HTML.replace("<!--MSG-->", note).replace("__NEXT__", nxt)
+    html = (LOGIN_HTML.replace("<!--MSG-->", note).replace("__NEXT__", nxt)
+            .replace("__CSRF__", _esc(_csrf_token())))
     return Response(html, mimetype="text/html")
 
 
@@ -868,9 +1231,7 @@ def _prompt_disk_banner():
 
 
 def _prompt_token():
-    if not session.get("ai_csrf"):
-        session["ai_csrf"] = secrets.token_urlsafe(32)
-    return session.get("ai_csrf") or ""
+    return _csrf_token()
 
 
 def _prompt_text(key):
@@ -1062,6 +1423,7 @@ a{color:#e0b862;font-size:12px;display:inline-block;margin-top:16px;text-decorat
 <form class=box method=post>
   <h1>MacRandle Acres</h1><div class=sub>Admin sign-in</div>
   <!--MSG-->
+  <input type="hidden" name="csrf" value="__CSRF__">
   <input type=hidden name=next value="__NEXT__">
   <input type=password name=password placeholder="Admin password" autofocus autocomplete=current-password>
   <button type=submit>Sign in</button>
@@ -1100,17 +1462,11 @@ def score_metric_value(metrics, key):
 
 
 def load_scorecards():
-    try:
-        with open(SCORECARDS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
+    return load_json_store(SCORECARDS_PATH, dict)
 
 
 def save_scorecards(d):
-    with open(SCORECARDS_PATH, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=2)
+    save_json_store(SCORECARDS_PATH, d, indent=2)
 
 
 @app.route("/admin/scorecards")
@@ -1134,7 +1490,8 @@ def admin_scorecards():
         guide += "<li><b>%s</b>: %s</li>" % (_esc(label), _esc(src))
     html = (BUILDER_HTML.replace("__ROWS__", rows).replace("__FIELDS__", fields)
             .replace("__GUIDE__", guide)
-            .replace("__METRIC_KEYS__", json.dumps([m[0] for m in SCORE_METRICS])))
+            .replace("__METRIC_KEYS__", json.dumps([m[0] for m in SCORE_METRICS]))
+            .replace("__CSRF_JS__", json.dumps(_csrf_token())))
     return Response(_admin_tool_page(html, "/"), mimetype="text/html")
 
 
@@ -1142,6 +1499,9 @@ def admin_scorecards():
 def api_scorecard():
     if not session.get("admin"):
         return jsonify(ok=False, error="unauthorized"), 401
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     data = request.get_json(silent=True) or {}
     src = data.get("metrics")
     # Only current keys are stored. Extra keys in the request, including retired
@@ -1165,6 +1525,9 @@ def api_scorecard():
 def api_scorecard_delete():
     if not session.get("admin"):
         return jsonify(ok=False, error="unauthorized"), 401
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     sid = (request.get_json(silent=True) or {}).get("id")
     store = load_scorecards()
     if sid in store:
@@ -1251,10 +1614,11 @@ th{color:#5c635e;font-weight:600}
 </div></div>
 <script>
 var METRICS=__METRIC_KEYS__;
+var CSRF=__CSRF_JS__;
 document.getElementById('create').addEventListener('click',function(){
   var m={};METRICS.forEach(function(k){var el=document.getElementsByName(k)[0];m[k]=parseInt(el&&el.value||0)||0;});
   var body={client:document.getElementById('client').value,month:document.getElementById('month').value,note:document.getElementById('note').value,metrics:m};
-  fetch('/api/scorecard',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)})
+  fetch('/api/scorecard',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},credentials:'same-origin',body:JSON.stringify(body)})
    .then(function(r){return r.json();}).then(function(j){
      if(!j.ok){alert('Error: '+(j.error||'failed'));return;}
      var url=location.origin+j.url,r=document.getElementById('result');r.style.display='block';
@@ -1267,7 +1631,7 @@ document.getElementById('create').addEventListener('click',function(){
 });
 document.querySelectorAll('.del').forEach(function(b){b.addEventListener('click',function(){
   if(!confirm('Delete this scorecard?'))return;
-  fetch('/api/scorecard/delete',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id:b.getAttribute('data-id')})}).then(function(){location.reload();});
+  fetch('/api/scorecard/delete',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},credentials:'same-origin',body:JSON.stringify({id:b.getAttribute('data-id')})}).then(function(){location.reload();});
 });});
 </script></body></html>"""
 
@@ -1330,12 +1694,7 @@ _SELF_HOSTS = ("macrandleacres.com", "onrender.com")
 
 
 def load_visits():
-    try:
-        with open(VISITS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
-    except Exception:
-        return []
+    return load_json_store(VISITS_PATH, list)
 
 
 def _record_visit(path, referrer, ua):
@@ -1357,8 +1716,7 @@ def _record_visit(path, referrer, ua):
         if len(v) > 4000:
             v = v[-4000:]
         try:
-            with open(VISITS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
+            save_json_store(VISITS_PATH, v)
         except Exception:
             pass
 
@@ -1530,12 +1888,15 @@ def sms_consent_label_html(input_id):
 
 
 def load_leads():
+    return load_json_store(LEADS_PATH, list)
+
+
+def save_leads(rows):
     try:
-        with open(LEADS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
+        save_json_store(LEADS_PATH, rows)
+        return True
     except Exception:
-        return []
+        return False
 
 
 def send_lead_email(rec):
@@ -1592,11 +1953,7 @@ def api_lead():
         v.append(rec)
         if len(v) > 2000:
             v = v[-2000:]
-        try:
-            with open(LEADS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
-        except Exception:
-            pass
+        save_leads(v)
     threading.Thread(target=send_lead_email, args=(rec,), daemon=True).start()
     return jsonify(ok=True)
 
@@ -1671,10 +2028,11 @@ def admin_leads_csv():
     w.writerow(["date", "name", "email", "phone"] + [lbl for _, lbl in LEAD_QS]
                + ["sms_consent", "sms_consent_at", "sms_consent_text"])
     for r in load_leads():
-        w.writerow([r.get("t", ""), r.get("name", ""), r.get("email", ""), r.get("phone", "")]
-                   + [r.get(k, "") for k, _ in LEAD_QS]
-                   + ["yes" if r.get("sms_consent") else "no",
-                      r.get("sms_consent_at", ""), r.get("sms_consent_text", "")])
+        cells = [r.get("t", ""), r.get("name", ""), r.get("email", ""), r.get("phone", "")]
+        cells += [r.get(k, "") for k, _ in LEAD_QS]
+        cells += ["yes" if r.get("sms_consent") else "no",
+                  r.get("sms_consent_at", ""), r.get("sms_consent_text", "")]
+        w.writerow([_csv_formula_safe(cell) for cell in cells])
     resp = Response(out.getvalue(), mimetype="text/csv")
     resp.headers["Content-Disposition"] = "attachment; filename=leads.csv"
     return resp
@@ -1821,12 +2179,15 @@ ORG_EMAIL = (os.getenv("LEAD_EMAIL") or "Macrandleacres@gmail.com").strip()
 
 
 def load_bookings():
+    return load_json_store(BOOKINGS_PATH, list)
+
+
+def save_bookings(rows):
     try:
-        with open(BOOKINGS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
+        save_json_store(BOOKINGS_PATH, rows)
+        return True
     except Exception:
-        return []
+        return False
 
 
 def _fmt_when(dt):
@@ -1871,17 +2232,11 @@ def api_slots():
 
 
 def load_subscribers():
-    try:
-        with open(SUBSCRIBERS_PATH, encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    return load_json_store(SUBSCRIBERS_PATH, list)
 
 
 def save_subscribers(rows):
-    with open(SUBSCRIBERS_PATH, "w", encoding="utf-8") as f:
-        json.dump(rows, f, ensure_ascii=False, indent=2)
+    save_json_store(SUBSCRIBERS_PATH, rows, indent=2)
 
 
 @app.route("/api/subscribe", methods=["POST"])
@@ -2203,11 +2558,7 @@ def process_reminders(now=None):
                     done.append(label)  # fire once even if SMTP is momentarily down
                     changed = True
         if changed:
-            try:
-                with open(BOOKINGS_PATH, "w", encoding="utf-8") as f:
-                    json.dump(v, f, ensure_ascii=False)
-            except Exception:
-                pass
+            save_bookings(v)
     return sent
 
 
@@ -2244,11 +2595,7 @@ def api_book():
         if any(b.get("slot") == slot for b in v):
             return jsonify(ok=False, error="That time was just taken, please pick another."), 409
         v.append(bk)
-        try:
-            with open(BOOKINGS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
-        except Exception:
-            pass
+        save_bookings(v)
     threading.Thread(target=send_booking_emails, args=(bk,), daemon=True).start()
     return jsonify(ok=True, when=_fmt_when(datetime.datetime.fromisoformat(slot)),
                    gcal=google_cal_link(bk), ics=make_ics(bk), cancel=_cancel_url(bk),
@@ -2326,22 +2673,39 @@ def book_page():
     return resp
 
 
+def _noindex(resp):
+    """Keep private call pages out of search results."""
+    resp.headers["X-Robots-Tag"] = "noindex"
+    ctype = resp.mimetype or ""
+    if "html" in ctype:
+        body = resp.get_data(as_text=True)
+        if 'name="robots"' not in body and "name=robots" not in body:
+            body = body.replace(
+                "</head>", '<meta name="robots" content="noindex">\n</head>', 1)
+            resp.set_data(body)
+    return resp
+
+
 @app.route("/m/<room>")
 def meeting_page(room):
     room = re.sub(r"[^A-Za-z0-9_-]", "", room)[:80]
     if not room:
         return redirect("/book")
     bk = next((b for b in load_bookings() if b.get("room") == room), None)
+    if not bk:
+        resp = page_not_found(None)
+        return _noindex(resp)
     when = ""
-    if bk and bk.get("slot"):
+    if bk.get("slot"):
         try:
             when = _fmt_when(datetime.datetime.fromisoformat(bk["slot"]))
         except Exception:
             when = ""
     html = (MEET_HTML.replace("__ROOM__", room)
-            .replace("__WHEN__", _esc(when) or "Growth Audit call"))
+            .replace("__WHEN__", _esc(when) or "Your call with Jeff"))
     resp = Response(html, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-store"
+    _noindex(resp)
     # This page must be allowed to use the camera/mic (the global policy blocks them).
     resp.headers["Permissions-Policy"] = (
         'camera=(self "https://meet.jit.si"), microphone=(self "https://meet.jit.si"), '
@@ -2358,7 +2722,8 @@ def book_cancel():
 
     def page(msg, btn=""):
         html = CANCEL_HTML.replace("__MSG__", msg).replace("__BTN__", btn)
-        return Response(html, mimetype="text/html")
+        resp = Response(html, mimetype="text/html")
+        return _noindex(resp)
 
     if not valid:
         return page("This cancellation link is invalid, or the booking has already been cancelled. "
@@ -2366,11 +2731,7 @@ def book_cancel():
     if request.method == "POST":
         with _leads_lock:
             remaining = [b for b in load_bookings() if b.get("slot") != slot]
-            try:
-                with open(BOOKINGS_PATH, "w", encoding="utf-8") as f:
-                    json.dump(remaining, f, ensure_ascii=False)
-            except Exception:
-                pass
+            save_bookings(remaining)
         threading.Thread(target=send_cancel_notice, args=(bk,), daemon=True).start()
         return page("Your call has been cancelled and the time is freed up. Thanks for letting us know.",
                     "<a class='btn' href='/book'>Book a new time</a>")
@@ -2413,19 +2774,17 @@ def admin_bookings():
                  "<td class='act'>%s<a class='addcal' href='%s' target='_blank' rel='noopener'>Add &#8599;</a>"
                  "<form method='post' action='/admin/bookings/delete' class='delf' "
                  "onsubmit=\"return confirm('Remove this booking? This frees the time slot.')\">"
-                 "<input type='hidden' name='slot' value='%s'>"
+                 "%s<input type='hidden' name='slot' value='%s'>"
                  "<button class='del' title='Delete booking'>&#10005;</button></form></td></tr>") % (
                  tag, _esc(when), tag, _esc(b.get("name", "")), _esc(b.get("email", "")),
-                 _esc(b.get("email", "")), _esc(b.get("phone", "")), sms_cell, join_html, _esc(gl), _esc(b.get("slot", "")))
+                 _esc(b.get("email", "")), _esc(b.get("phone", "")), sms_cell, join_html, _esc(gl),
+                 _csrf_field(), _esc(b.get("slot", "")))
     if not rows:
         rows = "<tr><td colspan=6 style='opacity:.5'>No calls booked yet.</td></tr>"
     return Response(_admin_tool_page(BOOKINGS_HTML.replace("__ROWS__", rows), "/"), mimetype="text/html")
 
 
-@app.route("/admin/smtp-test")
-def admin_smtp_test():
-    if not session.get("admin"):
-        return redirect("/admin/login?next=/admin/smtp-test")
+def _smtp_diag():
     host = os.getenv("SMTP_HOST", "").strip()
     user = os.getenv("SMTP_USER", "").strip()
     pw = os.getenv("SMTP_PASS", "")
@@ -2445,16 +2804,11 @@ def admin_smtp_test():
              "LEAD_EMAIL  = %r  (alert goes here)" % ORG_EMAIL,
              "SMTP_PASS   raw_len=%d  login_len=%d  (login strips spaces)"
              % (len(pw), len(pw_norm))]
-    if not (host and user and pw_norm):
-        lines.append("\nRESULT: One of HOST/USER/PASS is missing -> emails are OFF.")
-        return Response("\n".join(lines), mimetype="text/plain")
+    ready = bool(host and user and pw_norm)
+    return lines, ready, host, user, pw_norm, frm
 
-    if request.args.get("send") != "1":
-        lines.append("\nConfig looks complete. No test email sent (safe view).")
-        lines.append("To actually send a live test email to %s, load:" % ORG_EMAIL)
-        lines.append("    /admin/smtp-test?send=1")
-        return Response("\n".join(lines), mimetype="text/plain")
 
+def _smtp_send_test(lines, host, user, pw_norm, frm):
     def _attempt(mode):
         import smtplib
         from email.message import EmailMessage
@@ -2488,10 +2842,46 @@ def admin_smtp_test():
     return Response("\n".join(lines), mimetype="text/plain")
 
 
-@app.route("/admin/reminders/run")
+@app.route("/admin/smtp-test", methods=["GET", "POST"])
+def admin_smtp_test():
+    if not session.get("admin"):
+        return redirect("/admin/login?next=/admin/smtp-test")
+    lines, ready, host, user, pw_norm, frm = _smtp_diag()
+    if request.method == "POST":
+        denied = _csrf_forbidden()
+        if denied:
+            return denied
+        if not ready:
+            lines.append("\nRESULT: One of HOST/USER/PASS is missing -> emails are OFF.")
+            return Response("\n".join(lines), mimetype="text/plain")
+        return _smtp_send_test(lines, host, user, pw_norm, frm)
+    if not ready:
+        lines.append("\nRESULT: One of HOST/USER/PASS is missing -> emails are OFF.")
+        form = ""
+    else:
+        lines.append("\nConfig looks complete. No test email sent (safe view).")
+        lines.append("Use the button on this page to send a live test email to %s." % ORG_EMAIL)
+        form = ("<form method='post' action='/admin/smtp-test'>%s"
+                "<button type='submit'>Send test email</button></form>" % _csrf_field())
+    page = ("<!doctype html><html><head><meta charset=utf-8><title>SMTP test</title></head>"
+            "<body><pre>%s</pre>%s</body></html>") % (_esc("\n".join(lines)), form)
+    return Response(page, mimetype="text/html")
+
+
+@app.route("/admin/reminders/run", methods=["GET", "POST"])
 def admin_reminders_run():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/bookings")
+    if request.method != "POST":
+        page = ("<!doctype html><html><head><meta charset=utf-8><title>Reminders</title></head><body>"
+                "<p>Run the reminder check. This sends due reminder emails.</p>"
+                "<form method='post' action='/admin/reminders/run'>%s"
+                "<button type='submit'>Run reminder check</button></form>"
+                "</body></html>") % _csrf_field()
+        return Response(page, mimetype="text/html")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     n = process_reminders()
     smtp_on = bool(os.getenv("SMTP_HOST", "").strip() and os.getenv("SMTP_PASS", "").strip())
     msg = ("Reminder check ran. Sent %d reminder email(s) this pass.\n"
@@ -2505,15 +2895,14 @@ def admin_reminders_run():
 def admin_bookings_delete():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/bookings")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     slot = str(request.form.get("slot", "")).strip()
     if slot:
         with _leads_lock:
             v = [b for b in load_bookings() if b.get("slot") != slot]
-            try:
-                with open(BOOKINGS_PATH, "w", encoding="utf-8") as f:
-                    json.dump(v, f, ensure_ascii=False)
-            except Exception:
-                pass
+            save_bookings(v)
     return redirect("/admin/bookings")
 
 
@@ -2727,6 +3116,7 @@ tr.upcoming .tg{background:rgba(35,79,61,.1);color:#234F3D}tr.past .tg{backgroun
 
 CANCEL_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Manage your call - MacRandle Acres</title>
+<meta name="robots" content="noindex">
 <meta name="description" content="Manage or cancel a booked call with Jeff Randle. Lucid Marketing, by MacRandle Acres.">
 <link rel="canonical" href="https://www.macrandleacres.com/book/cancel">
 <link rel="icon" href="/favicon.ico">
@@ -2752,7 +3142,8 @@ a{color:#a97f2a;font-weight:600}
 
 
 MEET_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>Growth Audit call - MacRandle Acres</title>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>Your call with Jeff</title>
+<meta name="robots" content="noindex">
 <meta name="description" content="Join your booked video call with Jeff Randle. Lucid Marketing, by MacRandle Acres.">
 <link rel="canonical" href="https://www.macrandleacres.com/m/__ROOM__">
 <link rel="icon" href="/favicon.ico">
@@ -2768,7 +3159,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:#12261d;color:#f6f4ec;d
 #fallback{position:absolute;inset:auto 0 0 0;top:58px;display:grid;place-items:center;padding:30px;text-align:center}
 #fallback a{color:#e0b862;font-weight:700}
 </style></head><body>
-<div id="bar"><div class="mk">M</div><div><div class="t">MacRandle Acres</div><div class="s">Growth Audit call &middot; __WHEN__</div></div>
+<div id="bar"><div class="mk">M</div><div><div class="t">MacRandle Acres</div><div class="s">__WHEN__</div></div>
 <div class="sp"></div><a href="https://meet.jit.si/__ROOM__" target="_blank" rel="noopener">Open in new tab &#8599;</a></div>
 <div id="meet"><div id="fallback"><p>Loading your secure video room&hellip;<br><br>If it doesn't appear, <a href="https://meet.jit.si/__ROOM__" target="_blank" rel="noopener">click here to join in a new tab</a>.</p></div></div>
 <script src="https://meet.jit.si/external_api.js"></script>
@@ -2781,7 +3172,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:#12261d;color:#f6f4ec;d
       roomName:'__ROOM__',
       parentNode:mount,
       width:'100%',height:'100%',
-      configOverwrite:{prejoinPageEnabled:true,disableDeepLinking:true,subject:'Growth Audit call'},
+      configOverwrite:{prejoinPageEnabled:true,disableDeepLinking:true,subject:'Your call with Jeff'},
       interfaceConfigOverwrite:{MOBILE_APP_PROMO:false,SHOW_JITSI_WATERMARK:false,SHOW_CHROME_EXTENSION_BANNER:false,DEFAULT_BACKGROUND:'#12261d'}
     });
     api.addEventListener('readyToClose',function(){window.location.href='/';});
@@ -2799,18 +3190,12 @@ SETTINGS_PATH = os.path.join(DATA, "settings.json")
 
 
 def load_settings():
-    try:
-        with open(SETTINGS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
+    return load_json_store(SETTINGS_PATH, dict)
 
 
 def save_settings(d):
     try:
-        with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False)
+        save_json_store(SETTINGS_PATH, d)
         return True
     except Exception:
         return False
@@ -2881,30 +3266,15 @@ AUDIT_ITEM_IDS = [it["id"] for sec in AUDIT_SECTIONS for it in sec["items"]]
 
 
 def load_audits():
-    try:
-        with open(AUDITS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
-    except Exception:
-        return []
+    return load_json_store(AUDITS_PATH, list)
 
 
 def save_audits(v):
     try:
-        tmp = AUDITS_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(v, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, AUDITS_PATH)  # atomic on the same filesystem
+        save_json_store(AUDITS_PATH, v)
         return True
     except Exception:
-        try:
-            with open(AUDITS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
-            return True
-        except Exception:
-            return False
+        return False
 
 
 def _audit_ids(a):
@@ -2977,12 +3347,14 @@ def admin_settings():
         tail = _esc(stored[-4:]) if len(stored) >= 4 else "&bull;&bull;&bull;&bull;"
         status = ("<div class='ok'>&#10003; A key is saved (ends in <b>%s</b>). AI features are ready.</div>"
                   "<form method='post' action='/admin/settings/ai-key' style='margin-top:10px'>"
-                  "<input type='hidden' name='clear' value='1'>"
-                  "<button class='rm' type='submit' onclick=\"return confirm('Remove the saved API key?')\">Remove saved key</button></form>") % tail
+                  "%s<input type='hidden' name='clear' value='1'>"
+                  "<button class='rm' type='submit' onclick=\"return confirm('Remove the saved API key?')\">Remove saved key</button></form>") % (
+                  tail, _csrf_field())
     else:
         status = "<div class='no'>No API key set yet. Paste one below to turn on the &ldquo;Optimize notes with AI&rdquo; button.</div>"
     saved = "<div class='flash'>Saved &#10003;</div>" if request.args.get("saved") else ""
-    html = SETTINGS_HTML.replace("__STATUS__", status).replace("__FLASH__", saved)
+    html = (SETTINGS_HTML.replace("__STATUS__", status).replace("__FLASH__", saved)
+            .replace("__CSRF__", _esc(_csrf_token())))
     return Response(_admin_tool_page(html, "/"), mimetype="text/html")
 
 
@@ -2990,6 +3362,9 @@ def admin_settings():
 def admin_settings_ai_key():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/settings")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     s = load_settings()
     if request.form.get("clear"):
         s.pop("anthropic_api_key", None)
@@ -3017,7 +3392,7 @@ h1{font-size:23px;color:#234F3D}a.back{font-size:13px;color:#5c635e;text-decorat
 .no{background:#fbf0e7;color:#a4632a;border-radius:10px;padding:11px 13px;font-size:14px;font-weight:600}
 .flash{background:#234F3D;color:#f6f4ec;border-radius:10px;padding:9px 13px;font-size:14px;font-weight:700;margin-bottom:14px;display:inline-block}
 form.set{margin-top:16px;display:flex;gap:9px;flex-wrap:wrap}
-form.set input{flex:1;min-width:220px;padding:12px 13px;border:1px solid rgba(35,79,61,.2);border-radius:10px;font-size:14px;font-family:inherit}
+form.set input[type=password]{flex:1;min-width:220px;padding:12px 13px;border:1px solid rgba(35,79,61,.2);border-radius:10px;font-size:14px;font-family:inherit}
 form.set input:focus{outline:2px solid rgba(199,154,59,.4)}
 form.set button{border:none;background:linear-gradient(135deg,#2a5c47,#1a3b2d);color:#f6f4ec;font-weight:700;font-size:14px;padding:12px 20px;border-radius:10px;cursor:pointer}
 .rm{border:none;background:none;color:#c0392b;font-weight:700;font-size:13px;cursor:pointer;padding:6px 0;text-decoration:underline}
@@ -3030,6 +3405,7 @@ __FLASH__
   <p class="d">Powers the &ldquo;Optimize all notes with AI&rdquo; button in the audit tool. Paste your Anthropic API key once and it's stored on your server &mdash; no need to touch Render.</p>
   __STATUS__
   <form class="set" method="post" action="/admin/settings/ai-key" autocomplete="off">
+    <input type="hidden" name="csrf" value="__CSRF__">
     <input type="password" name="key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
     <button type="submit">Save key</button>
   </form>
@@ -3053,18 +3429,23 @@ def admin_audits():
                  "<td class='act'><a class='open' href='/admin/audits/%s'>Open</a>"
                  "<form method='post' action='/admin/audits/%s/delete' class='delf' "
                  "onsubmit=\"return confirm('Delete this audit?')\">"
-                 "<button class='del' title='Delete'>&#10005;</button></form></td></tr>") % (
+                 "%s<button class='del' title='Delete'>&#10005;</button></form></td></tr>") % (
                  _esc(a.get("id", "")), _esc(a.get("client", "") or "Untitled"), _esc(created),
-                 p["pct"], p["pct"], flag, _esc(a.get("id", "")), _esc(a.get("id", "")))
+                 p["pct"], p["pct"], flag, _esc(a.get("id", "")), _esc(a.get("id", "")), _csrf_field())
     if not rows:
         rows = "<tr><td colspan=4 style='opacity:.5'>No audits yet. Create your first one above.</td></tr>"
-    return Response(_admin_tool_page(AUDITS_LIST_HTML.replace("__ROWS__", rows), "/"), mimetype="text/html")
+    page = (AUDITS_LIST_HTML.replace("__ROWS__", rows)
+            .replace("__CSRF__", _esc(_csrf_token())))
+    return Response(_admin_tool_page(page, "/"), mimetype="text/html")
 
 
 @app.route("/admin/audits/new", methods=["POST"])
 def admin_audit_new():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/audits")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     client = _clean_line(request.form.get("client", ""))[:120] or "Untitled client"
     aid = secrets.token_urlsafe(6)
     now = datetime.datetime.utcnow().isoformat(timespec="seconds")
@@ -3094,7 +3475,8 @@ def admin_audit_view(aid):
         "<a href='/admin/audits/debug' target='_blank'>details</a></div>")
     html = (AUDIT_HTML.replace("__SECTIONS__", sections)
             .replace("__AUDIT__", payload).replace("__AID__", _esc(aid))
-            .replace("__SHAREURL__", _esc(share_url)).replace("__PERSISTBANNER__", banner))
+            .replace("__SHAREURL__", _esc(share_url)).replace("__PERSISTBANNER__", banner)
+            .replace("__CSRF_JS__", json.dumps(_csrf_token())))
     html = _admin_tool_page(html, "/")
     resp = Response(html, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
@@ -3105,6 +3487,9 @@ def admin_audit_view(aid):
 def admin_audit_save(aid):
     if not session.get("admin"):
         return jsonify(ok=False), 403
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     data = request.get_json(silent=True) or {}
     # Custom (per-audit) items the user added, whitelisted by id pattern + non-empty title.
     clean_custom, seen = [], set()
@@ -3188,6 +3573,9 @@ def _extract_json(s):
 def admin_audit_optimize(aid):
     if not session.get("admin"):
         return jsonify(ok=False), 403
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     key = get_ai_key()
     if not key:
         return jsonify(ok=False, error="AI isn't set up yet. Add your Anthropic API key under Admin → Settings."), 400
@@ -3240,6 +3628,9 @@ def admin_audit_optimize(aid):
 def admin_audit_delete(aid):
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/audits")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     with _leads_lock:
         v = [x for x in load_audits() if x.get("id") != aid]
         save_audits(v)
@@ -3364,6 +3755,7 @@ td.act{white-space:nowrap;text-align:right}a.open{margin-right:8px}
 <div class="top"><h1>Facebook Profile Audits</h1><a class="back" href="/">&larr; Site</a></div>
 <p class="sub">Run a branded profile audit for each client, track what needs work, and hand them the fix list.</p>
 <form class="new" method="post" action="/admin/audits/new">
+<input type="hidden" name="csrf" value="__CSRF__">
 <input name="client" placeholder="Client name (e.g. Jane Smith — Keller Williams)" autocomplete="off" required>
 <button type="submit">+ New audit</button></form>
 <table><thead><tr><th>Client</th><th>Started</th><th>Progress</th><th></th></tr></thead>
@@ -3614,7 +4006,8 @@ function renderFix(){
   fixNone.style.display=any?'none':'block';
 }
 var dirty=false, retryT=null;
-function payload(){ return JSON.stringify({client:cli.value, items:items, custom:custom, hidden:hidden}); }
+var CSRF=__CSRF_JS__;
+function payload(){ return JSON.stringify({client:cli.value, items:items, custom:custom, hidden:hidden, csrf:CSRF}); }
 function setSaveUI(state){
   var m={ok:'Saved \\u2713',dirty:'Unsaved changes\\u2026',saving:'Saving\\u2026',err:'\\u26A0 Not saved \\u2014 retrying'};
   savedInd.className='saved saved-'+state; savedInd.textContent=m[state]||'';
@@ -3624,7 +4017,7 @@ function doSave(cb){
   if(timer){clearTimeout(timer);timer=null;}
   if(retryT){clearTimeout(retryT);retryT=null;}
   setSaveUI('saving');
-  return fetch('/admin/audits/'+AID,{method:'POST',headers:{'Content-Type':'application/json'},body:payload()})
+  return fetch('/admin/audits/'+AID,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},body:payload()})
    .then(function(r){ if(!r.ok)throw 0; return r.json(); })
    .then(function(j){ if(j&&j.ok){ dirty=false; setSaveUI('ok'); if(cb)cb(j); } else { throw 0; } })
    .catch(function(){ setSaveUI('err'); retryT=setTimeout(save,3000); if(cb)cb(null); });
@@ -3672,7 +4065,7 @@ document.getElementById('aiopt').onclick=function(){
   if(!payload.length){ msg.textContent='Add a few notes first, then I can polish them.'; return; }
   var backup={}; payload.forEach(function(p){ backup[p.id]=(items[p.id]||{}).note||''; });
   btn.disabled=true; btn.textContent='\\u2728 Polishing '+payload.length+' note'+(payload.length>1?'s':'')+'\\u2026'; msg.textContent='';
-  fetch('/admin/audits/'+AID+'/optimize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes:payload})})
+  fetch('/admin/audits/'+AID+'/optimize',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},body:JSON.stringify({notes:payload,csrf:CSRF})})
     .then(function(r){return r.json();}).then(function(j){
       btn.disabled=false; btn.textContent='\\u2728 Optimize all notes with AI';
       if(j&&j.ok&&j.notes){
@@ -3779,30 +4172,15 @@ PROJECTS_PATH = os.path.join(DATA, "projects.json")
 
 
 def load_projects():
-    try:
-        with open(PROJECTS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
-    except Exception:
-        return []
+    return load_json_store(PROJECTS_PATH, list)
 
 
 def save_projects(v):
     try:
-        tmp = PROJECTS_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(v, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, PROJECTS_PATH)
+        save_json_store(PROJECTS_PATH, v)
         return True
     except Exception:
-        try:
-            with open(PROJECTS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
-            return True
-        except Exception:
-            return False
+        return False
 
 
 def send_project_email(rec):
@@ -4629,25 +5007,14 @@ def validate_ai_employee(data):
 
 
 def load_ai_employees():
-    try:
-        with open(AI_EMPLOYEES_PATH, encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    return load_json_store(AI_EMPLOYEES_PATH, list)
 
 
 def save_ai_employees(rows):
     try:
-        tmp = AI_EMPLOYEES_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(rows, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, AI_EMPLOYEES_PATH)
+        save_json_store(AI_EMPLOYEES_PATH, rows)
         return True
     except Exception:
-        app.logger.exception("Could not save AI employee intake")
         return False
 
 

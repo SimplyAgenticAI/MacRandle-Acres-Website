@@ -324,7 +324,11 @@ class AiEmployeeTests(unittest.TestCase):
 
         blocked = self.client.get("/admin/ai-employees")
         self.assertIn(blocked.status_code, (301, 302))
-        self.client.post("/admin/login", data={"password": "test-admin", "next": "/admin/ai-employees"})
+        site._RL.pop("login", None)
+        page = self.client.get("/admin/login?next=/admin/ai-employees")
+        token = re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+        self.client.post("/admin/login", data={
+            "password": "test-admin", "next": "/admin/ai-employees", "csrf": token})
         self._post(self._payload(name="<img src=x onerror=alert(1)>", business="Safe Co"))
         admin = self.client.get("/admin/ai-employees")
         self.assertEqual(admin.status_code, 200)
@@ -417,7 +421,11 @@ class AiEmployeeTests(unittest.TestCase):
         self.client.post("/api/subscribe", json={"email": "ada@example.com"})
         self.assertEqual(len(site.load_subscribers()), 1)
         self.assertEqual(self.client.post("/api/subscribe", json={"email": "nope"}).status_code, 400)
-        self.client.post("/admin/login", data={"password": "test-admin", "next": "/admin/subscribers"})
+        site._RL.pop("login", None)
+        page = self.client.get("/admin/login?next=/admin/subscribers")
+        token = re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+        self.client.post("/admin/login", data={
+            "password": "test-admin", "next": "/admin/subscribers", "csrf": token})
         admin = self.client.get("/admin/subscribers")
         self.assertEqual(admin.status_code, 200)
         self.assertIn("Ada@Example.com", admin.get_data(as_text=True))

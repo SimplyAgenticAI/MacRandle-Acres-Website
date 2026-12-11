@@ -24,7 +24,9 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<link rel="preload" as="image" href="/logo-v5-300.webp" type="image/webp" fetchpriority="high">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
 
 <style>
 :root{
@@ -664,7 +666,7 @@ footer{position:relative}
  <div class="wrap">
   <div class="hero-logo-wrap reveal in">
    <span class="logo-glow"></span>
-   <picture><source srcset="logo-v5-300.webp" type="image/webp"><img class="hero-logo" src="logo-v5-300.jpg" alt="MacRandle Acres logo, Remove Friction. Accelerate Growth." onerror="this.closest('picture').parentNode.style.display='none'"></picture>
+   <picture><source srcset="logo-v5-300.webp" type="image/webp"><img class="hero-logo" src="logo-v5-300.jpg" alt="MacRandle Acres logo, Remove Friction. Accelerate Growth." fetchpriority="high" onerror="this.closest('picture').parentNode.style.display='none'"></picture>
   </div>
   <span class="eyebrow reveal in" data-edit="hero_eyebrow">Growth Partner</span>
   <h1 class="reveal in"><span class="hl"><span class="accent-text shimmer" data-edit="hero_h1a">Remove Friction.</span></span><br><span class="hl h2"><span data-edit="hero_h1b">Accelerate Growth.</span></span></h1>
@@ -1008,7 +1010,7 @@ footer{position:relative}
 </div>
 <div id="adminToast"></div>
 
-<script>
+<script type="module">
 if(window.__ADMIN__) document.body.classList.add('is-admin');
 (function(){
  var form=document.getElementById('subForm'); if(!form) return;
@@ -1193,7 +1195,7 @@ var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').
    return;
   }
   if(eSave) eSave.textContent='Saving…';
-  fetch('/api/content',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(data)})
+  fetch('/api/content',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':window.__CSRF__||''},credentials:'same-origin',body:JSON.stringify(data)})
    .then(function(r){return r.json();})
    .then(function(j){ if(eSave) eSave.textContent='✓ Save changes';
     if(j&&j.ok){ dirty=false; setEditing(false); toast('Saved! Changes are live, back to the normal view.'); }

@@ -13,4 +13,7 @@ audits.json
 settings.json
 projects.json
 ai_employees.json
+*.json.bak.*.json
+*.json.corrupt.*.json
+*.tmp.json
 prompt_overrides/
