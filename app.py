@@ -45,6 +45,7 @@ import seasonal
 import prompt_overrides
 import prompt_pack_drafts
 import prompt_pack_fulfillment
+import client_call_prompts
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
@@ -937,6 +938,16 @@ def admin_prompts():
         "%s<ul class='list'>%s</ul>"
     ) % (_prompt_disk_banner(), "".join(rows))
     return _prompt_page("Agent prompts", body)
+
+
+@app.route("/admin/client-call-prompts")
+def admin_client_call_prompts():
+    if not session.get("admin"):
+        return redirect("/admin/login?next=/admin/client-call-prompts")
+    resp = Response(_admin_tool_page(client_call_prompts.page_html(), "/"), mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
 
 
 @app.route("/admin/prompts/<key>", methods=["GET", "POST"])

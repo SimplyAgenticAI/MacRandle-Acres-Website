@@ -1792,6 +1792,7 @@ class AuditFixesTests(unittest.TestCase):
             "/admin/projects",
             "/admin/ai-employees",
             "/admin/prompts",
+            "/admin/client-call-prompts",
             "/admin/subscribers",
             "/admin/settings",
             "/admin/leads",
