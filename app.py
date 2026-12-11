@@ -36,10 +36,13 @@ import json
 import hmac
 import hashlib
 import secrets
+import tempfile
+import threading
 from urllib.parse import quote
 
 from flask import (Flask, abort, request, session, redirect, jsonify,
                    send_from_directory, Response)
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import seasonal
 import prompt_overrides
@@ -97,6 +100,19 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or os.urandom(24)
 ADMIN_PASSWORD = (os.getenv("ADMIN_PASSWORD") or "").strip()
 
+# Render's load balancer is the one proxy in front of gunicorn. It appends the
+# client address it accepted. Trust only that hop. A client-supplied
+# X-Forwarded-For value further left must not choose the rate-limit key.
+TRUSTED_PROXY_HOPS = 1
+app.wsgi_app = ProxyFix(
+    app.wsgi_app,
+    x_for=TRUSTED_PROXY_HOPS,
+    x_proto=0,
+    x_host=0,
+    x_port=0,
+    x_prefix=0,
+)
+
 import time as _time
 
 
@@ -111,8 +127,21 @@ def _security_headers(resp):
 
 
 def client_ip():
-    xff = request.headers.get("X-Forwarded-For", "")
-    return (xff.split(",")[0].strip() if xff else request.remote_addr) or "?"
+    """Client address for rate limits.
+
+    The rightmost X-Forwarded-For hop is the one Render's proxy appended.
+    Values to the left were supplied by the client and are ignored. With no
+    forwarded header (local runs and the test client), use the socket address.
+
+    Analytics exclusion still inspects the whole chain in request_client_ips()
+    so a known address is skipped wherever it sits. That is separate from the
+    rate-limit key.
+    """
+    header = request.headers.get("X-Forwarded-For", "")
+    parts = [part.strip() for part in header.split(",") if part.strip()]
+    if len(parts) >= TRUSTED_PROXY_HOPS:
+        return parts[-TRUSTED_PROXY_HOPS]
+    return request.remote_addr or "?"
 
 
 NOTRACK_COOKIE = "mra_notrack"
@@ -225,6 +254,212 @@ def rate_ok(bucket, key, limit, window):
             if not d[k] or now - d[k][-1] > window:
                 d.pop(k, None)
     return True
+
+
+# Rolling copies of the last good JSON store. Kept between 5 and 10.
+JSON_BACKUP_KEEP = 8
+_STORE_LOCKS = {}
+_STORE_GUARD = threading.Lock()
+
+
+class JsonStoreError(Exception):
+    """A JSON data file could not be saved safely."""
+
+
+def _store_lock(path):
+    key = os.path.abspath(path)
+    with _STORE_GUARD:
+        lock = _STORE_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _STORE_LOCKS[key] = lock
+        return lock
+
+
+def _empty_store(expect):
+    if expect is dict:
+        return {}
+    return []
+
+
+def _near_empty_store(data):
+    """A document this small is how a failed load used to wipe a whole file."""
+    if isinstance(data, (list, dict)):
+        return len(data) <= 1
+    return True
+
+
+def _store_stamp():
+    return _time.strftime("%Y%m%dT%H%M%S", _time.gmtime()) + "%06dZ-%s" % (
+        (_time.time_ns() // 1000) % 1000000, secrets.token_hex(3))
+
+
+def _read_json_file(path, expect):
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read()
+        data = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None, None
+    if expect is list and not isinstance(data, list):
+        return None, None
+    if expect is dict and not isinstance(data, dict):
+        return None, None
+    return raw, data
+
+
+def _atomic_write_bytes(path, payload):
+    """Write payload via a temp file in the same directory, fsync, then replace."""
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(
+        prefix="." + os.path.basename(path) + ".",
+        suffix=".tmp.json",
+        dir=directory,
+    )
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+        tmp = ""
+        try:
+            dirfd = os.open(directory, os.O_RDONLY)
+            try:
+                os.fsync(dirfd)
+            finally:
+                os.close(dirfd)
+        except OSError:
+            app.logger.exception("Could not fsync directory for %s", path)
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _sidecar_paths(path, kind):
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    prefix = os.path.basename(path) + "." + kind + "."
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return []
+    found = [os.path.join(directory, name) for name in names if name.startswith(prefix)]
+    found.sort()
+    return found
+
+
+def _backup_paths(path):
+    return _sidecar_paths(path, "bak")
+
+
+def _corrupt_sidecars(path):
+    return _sidecar_paths(path, "corrupt")
+
+
+def _write_backup(path, raw):
+    dest = path + ".bak." + _store_stamp() + ".json"
+    _atomic_write_bytes(dest, raw)
+    extras = _backup_paths(path)[:-JSON_BACKUP_KEEP]
+    for old in extras:
+        try:
+            os.remove(old)
+        except OSError:
+            app.logger.exception("Could not prune JSON backup %s", old)
+
+
+def _quarantine_corrupt(path):
+    dest = path + ".corrupt." + _store_stamp() + ".json"
+    os.replace(path, dest)
+    app.logger.error("Moved corrupt JSON store aside to %s", dest)
+    return dest
+
+
+def _newest_backup(path, expect):
+    for backup in reversed(_backup_paths(path)):
+        raw, data = _read_json_file(backup, expect)
+        if raw is not None:
+            return raw, data, backup
+    return None
+
+
+def _restore_backup(path, expect, quarantine):
+    found = _newest_backup(path, expect)
+    if found is None:
+        return None
+    raw, data, backup = found
+    app.logger.error(
+        "Recovering JSON store %s from backup %s", path, os.path.basename(backup))
+    try:
+        if quarantine and os.path.isfile(path):
+            _quarantine_corrupt(path)
+        _atomic_write_bytes(path, raw)
+    except Exception:
+        app.logger.exception("Could not restore JSON store %s onto disk", path)
+    return data
+
+
+def load_json_store(path, expect):
+    """Load a JSON list or dict.
+
+    A missing file is empty. A corrupt file is recovered from the newest valid
+    backup, and the corrupt bytes are moved aside. With no backup, the corrupt
+    file is left in place and an empty document is returned. save_json_store
+    will not replace that file with a near-empty document.
+    """
+    with _store_lock(path):
+        if os.path.isfile(path):
+            raw, data = _read_json_file(path, expect)
+            if raw is not None:
+                return data
+            restored = _restore_backup(path, expect, quarantine=True)
+            if restored is not None:
+                return restored
+            app.logger.error(
+                "JSON store %s is corrupt and has no valid backup; leaving the file in place",
+                path)
+            return _empty_store(expect)
+        if _corrupt_sidecars(path):
+            restored = _restore_backup(path, expect, quarantine=False)
+            if restored is not None:
+                return restored
+        return _empty_store(expect)
+
+
+def save_json_store(path, data, indent=None, backups=True):
+    """Atomically replace path with JSON.
+
+    Data stores keep a rolling backup of the previous good file and refuse to
+    replace a corrupt file with a near-empty document. Content overrides pass
+    backups=False: a save is atomic, and a corrupt content file still means
+    there is no override until an admin saves a new one.
+    """
+    payload = json.dumps(data, ensure_ascii=False, indent=indent).encode("utf-8")
+    try:
+        with _store_lock(path):
+            if backups and os.path.isfile(path):
+                if isinstance(data, list):
+                    expect = list
+                elif isinstance(data, dict):
+                    expect = dict
+                else:
+                    expect = None
+                raw, _parsed = _read_json_file(path, expect)
+                if raw is None:
+                    if _near_empty_store(data):
+                        raise JsonStoreError(
+                            "Refusing to overwrite corrupt JSON store %s with a near-empty document"
+                            % path)
+                    _quarantine_corrupt(path)
+                else:
+                    _write_backup(path, raw)
+            _atomic_write_bytes(path, payload)
+    except Exception as exc:
+        app.logger.exception("Could not save JSON store %s: %s", path, exc)
+        raise
 
 
 @app.route("/robots.txt")
@@ -382,8 +617,9 @@ def load_content(page="main"):
 
 
 def save_content(page, data):
-    with open(_content_path(page), "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    # Atomic only. A missing or corrupt content file still means "no override"
+    # (load_content returns {}), and a backup must not resurrect an old one.
+    save_json_store(_content_path(page), data, indent=2, backups=False)
 
 
 _SCRIPT_RE = re.compile(r"<script.*?</script\s*>", re.I | re.S)
@@ -1100,17 +1336,11 @@ def score_metric_value(metrics, key):
 
 
 def load_scorecards():
-    try:
-        with open(SCORECARDS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
+    return load_json_store(SCORECARDS_PATH, dict)
 
 
 def save_scorecards(d):
-    with open(SCORECARDS_PATH, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=2)
+    save_json_store(SCORECARDS_PATH, d, indent=2)
 
 
 @app.route("/admin/scorecards")
@@ -1330,12 +1560,7 @@ _SELF_HOSTS = ("macrandleacres.com", "onrender.com")
 
 
 def load_visits():
-    try:
-        with open(VISITS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
-    except Exception:
-        return []
+    return load_json_store(VISITS_PATH, list)
 
 
 def _record_visit(path, referrer, ua):
@@ -1357,8 +1582,7 @@ def _record_visit(path, referrer, ua):
         if len(v) > 4000:
             v = v[-4000:]
         try:
-            with open(VISITS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
+            save_json_store(VISITS_PATH, v)
         except Exception:
             pass
 
@@ -1530,12 +1754,15 @@ def sms_consent_label_html(input_id):
 
 
 def load_leads():
+    return load_json_store(LEADS_PATH, list)
+
+
+def save_leads(rows):
     try:
-        with open(LEADS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
+        save_json_store(LEADS_PATH, rows)
+        return True
     except Exception:
-        return []
+        return False
 
 
 def send_lead_email(rec):
@@ -1592,11 +1819,7 @@ def api_lead():
         v.append(rec)
         if len(v) > 2000:
             v = v[-2000:]
-        try:
-            with open(LEADS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
-        except Exception:
-            pass
+        save_leads(v)
     threading.Thread(target=send_lead_email, args=(rec,), daemon=True).start()
     return jsonify(ok=True)
 
@@ -1821,12 +2044,15 @@ ORG_EMAIL = (os.getenv("LEAD_EMAIL") or "Macrandleacres@gmail.com").strip()
 
 
 def load_bookings():
+    return load_json_store(BOOKINGS_PATH, list)
+
+
+def save_bookings(rows):
     try:
-        with open(BOOKINGS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
+        save_json_store(BOOKINGS_PATH, rows)
+        return True
     except Exception:
-        return []
+        return False
 
 
 def _fmt_when(dt):
@@ -1871,17 +2097,11 @@ def api_slots():
 
 
 def load_subscribers():
-    try:
-        with open(SUBSCRIBERS_PATH, encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    return load_json_store(SUBSCRIBERS_PATH, list)
 
 
 def save_subscribers(rows):
-    with open(SUBSCRIBERS_PATH, "w", encoding="utf-8") as f:
-        json.dump(rows, f, ensure_ascii=False, indent=2)
+    save_json_store(SUBSCRIBERS_PATH, rows, indent=2)
 
 
 @app.route("/api/subscribe", methods=["POST"])
@@ -2203,11 +2423,7 @@ def process_reminders(now=None):
                     done.append(label)  # fire once even if SMTP is momentarily down
                     changed = True
         if changed:
-            try:
-                with open(BOOKINGS_PATH, "w", encoding="utf-8") as f:
-                    json.dump(v, f, ensure_ascii=False)
-            except Exception:
-                pass
+            save_bookings(v)
     return sent
 
 
@@ -2244,11 +2460,7 @@ def api_book():
         if any(b.get("slot") == slot for b in v):
             return jsonify(ok=False, error="That time was just taken, please pick another."), 409
         v.append(bk)
-        try:
-            with open(BOOKINGS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
-        except Exception:
-            pass
+        save_bookings(v)
     threading.Thread(target=send_booking_emails, args=(bk,), daemon=True).start()
     return jsonify(ok=True, when=_fmt_when(datetime.datetime.fromisoformat(slot)),
                    gcal=google_cal_link(bk), ics=make_ics(bk), cancel=_cancel_url(bk),
@@ -2366,11 +2578,7 @@ def book_cancel():
     if request.method == "POST":
         with _leads_lock:
             remaining = [b for b in load_bookings() if b.get("slot") != slot]
-            try:
-                with open(BOOKINGS_PATH, "w", encoding="utf-8") as f:
-                    json.dump(remaining, f, ensure_ascii=False)
-            except Exception:
-                pass
+            save_bookings(remaining)
         threading.Thread(target=send_cancel_notice, args=(bk,), daemon=True).start()
         return page("Your call has been cancelled and the time is freed up. Thanks for letting us know.",
                     "<a class='btn' href='/book'>Book a new time</a>")
@@ -2509,11 +2717,7 @@ def admin_bookings_delete():
     if slot:
         with _leads_lock:
             v = [b for b in load_bookings() if b.get("slot") != slot]
-            try:
-                with open(BOOKINGS_PATH, "w", encoding="utf-8") as f:
-                    json.dump(v, f, ensure_ascii=False)
-            except Exception:
-                pass
+            save_bookings(v)
     return redirect("/admin/bookings")
 
 
@@ -2799,18 +3003,12 @@ SETTINGS_PATH = os.path.join(DATA, "settings.json")
 
 
 def load_settings():
-    try:
-        with open(SETTINGS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
+    return load_json_store(SETTINGS_PATH, dict)
 
 
 def save_settings(d):
     try:
-        with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False)
+        save_json_store(SETTINGS_PATH, d)
         return True
     except Exception:
         return False
@@ -2881,30 +3079,15 @@ AUDIT_ITEM_IDS = [it["id"] for sec in AUDIT_SECTIONS for it in sec["items"]]
 
 
 def load_audits():
-    try:
-        with open(AUDITS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
-    except Exception:
-        return []
+    return load_json_store(AUDITS_PATH, list)
 
 
 def save_audits(v):
     try:
-        tmp = AUDITS_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(v, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, AUDITS_PATH)  # atomic on the same filesystem
+        save_json_store(AUDITS_PATH, v)
         return True
     except Exception:
-        try:
-            with open(AUDITS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
-            return True
-        except Exception:
-            return False
+        return False
 
 
 def _audit_ids(a):
@@ -3779,30 +3962,15 @@ PROJECTS_PATH = os.path.join(DATA, "projects.json")
 
 
 def load_projects():
-    try:
-        with open(PROJECTS_PATH, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, list) else []
-    except Exception:
-        return []
+    return load_json_store(PROJECTS_PATH, list)
 
 
 def save_projects(v):
     try:
-        tmp = PROJECTS_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(v, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, PROJECTS_PATH)
+        save_json_store(PROJECTS_PATH, v)
         return True
     except Exception:
-        try:
-            with open(PROJECTS_PATH, "w", encoding="utf-8") as f:
-                json.dump(v, f, ensure_ascii=False)
-            return True
-        except Exception:
-            return False
+        return False
 
 
 def send_project_email(rec):
@@ -4629,25 +4797,14 @@ def validate_ai_employee(data):
 
 
 def load_ai_employees():
-    try:
-        with open(AI_EMPLOYEES_PATH, encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    return load_json_store(AI_EMPLOYEES_PATH, list)
 
 
 def save_ai_employees(rows):
     try:
-        tmp = AI_EMPLOYEES_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(rows, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, AI_EMPLOYEES_PATH)
+        save_json_store(AI_EMPLOYEES_PATH, rows)
         return True
     except Exception:
-        app.logger.exception("Could not save AI employee intake")
         return False
 
 
