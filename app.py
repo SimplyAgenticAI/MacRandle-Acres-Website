@@ -28,6 +28,8 @@ Environment variables (set these on Render → Environment):
   ANALYTICS_EXCLUDE_IPS — comma-separated client IPs that skip Google
                     Analytics. When unset, the automation computer's current
                     addresses are excluded. Replace the list when that IP changes.
+  SESSION_COOKIE_INSECURE: set to 1 only for local http development.
+                    Leave it unset on Render so the admin cookie stays Secure.
 """
 import ipaddress
 import os
@@ -99,6 +101,20 @@ BLOCKED_FILES = {"app.py", "requirements.txt", ".gitignore", "render.yaml", "REA
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or os.urandom(24)
 ADMIN_PASSWORD = (os.getenv("ADMIN_PASSWORD") or "").strip()
+
+
+def session_cookie_secure():
+    """True unless local http development explicitly opts out.
+
+    SESSION_COOKIE_INSECURE=1 is the only switch. Tests and Render leave it unset.
+    """
+    flag = (os.getenv("SESSION_COOKIE_INSECURE") or "").strip().lower()
+    return flag not in ("1", "true", "yes", "on")
+
+
+app.config["SESSION_COOKIE_SECURE"] = session_cookie_secure()
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
 
 # Render's load balancer is the one proxy in front of gunicorn. It appends the
 # client address it accepted. Trust only that hop. A client-supplied
@@ -752,8 +768,9 @@ def render_page(page):
         html = html.replace('<div class="eb-actions">',
                             '<div class="eb-actions">' + logout, 1)
     payload = json.dumps(load_content(page), ensure_ascii=False).replace("</", "<\\/")
-    inject = ("<script>window.__ADMIN__=%s;window.__CONTENT__=%s;window.__PAGE__=%s;</script>"
-              % ("true" if is_admin else "false", payload, json.dumps(page)))
+    csrf_bit = ("window.__CSRF__=%s;" % json.dumps(_csrf_token())) if is_admin else ""
+    inject = ("<script>window.__ADMIN__=%s;window.__CONTENT__=%s;window.__PAGE__=%s;%s</script>"
+              % ("true" if is_admin else "false", payload, json.dumps(page), csrf_bit))
     # Don't track the signed-in owner (keeps your own visits out of the stats)
     theme = seasonal.current_theme(preview=request.args.get("theme"))
     html = seasonal.stamp_html(html, theme)
@@ -959,6 +976,9 @@ def api_content():
         return jsonify(ok=True, content=load_content(page))
     if not session.get("admin"):
         return jsonify(ok=False, error="unauthorized"), 401
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     body = request.get_json(silent=True)
     if isinstance(body, dict) and "page" in body and "content" in body:
         page, incoming = body.get("page"), body.get("content")
@@ -970,6 +990,8 @@ def api_content():
         return jsonify(ok=False, error="bad payload"), 400
     current = load_content(page)
     for key, val in incoming.items():
+        if str(key) == "csrf":
+            continue
         current[str(key)] = sanitize(val)
     _drop_retired_content(page, current)
     save_content(page, current)
@@ -1007,12 +1029,47 @@ def _admin_tool_page(html, nxt="/"):
     return html
 
 
+def _csrf_token():
+    """Session token shared by admin forms and the public upgrade form."""
+    if not session.get("ai_csrf"):
+        session["ai_csrf"] = secrets.token_urlsafe(32)
+    return session.get("ai_csrf") or ""
+
+
+def _csrf_field():
+    return "<input type='hidden' name='csrf' value='%s'>" % _esc(_csrf_token())
+
+
+def _submitted_csrf():
+    header = (request.headers.get("X-CSRF-Token") or "").strip()
+    if header:
+        return header
+    form_token = request.form.get("csrf")
+    if form_token:
+        return form_token
+    data = request.get_json(silent=True)
+    if isinstance(data, dict) and data.get("csrf"):
+        return data.get("csrf")
+    return ""
+
+
+def _csrf_forbidden():
+    """403 when the session token is missing or wrong. Caller must not change data."""
+    if _ai_csrf_ok(_submitted_csrf()):
+        return None
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify(ok=False, error="Forbidden"), 403
+    return Response("Forbidden", status=403, mimetype="text/plain")
+
+
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
     nxt = _safe_next(request.values.get("next"))
     if not ADMIN_PASSWORD:
         return _login_page("Editing isn't configured yet — set the ADMIN_PASSWORD environment variable.", nxt), 200
     if request.method == "POST":
+        if not _ai_csrf_ok(_submitted_csrf()):
+            return _login_page("Your session expired. Refresh this page and try again.", nxt), 403
         if not rate_ok("login", client_ip(), 8, 900):
             return _login_page("Too many attempts. Please wait a few minutes and try again.", nxt), 429
         if request.form.get("password", "") == ADMIN_PASSWORD:
@@ -1030,7 +1087,8 @@ def admin_logout():
 
 def _login_page(message, nxt="/"):
     note = ("<p class='err'>%s</p>" % message) if message else ""
-    html = LOGIN_HTML.replace("<!--MSG-->", note).replace("__NEXT__", nxt)
+    html = (LOGIN_HTML.replace("<!--MSG-->", note).replace("__NEXT__", nxt)
+            .replace("__CSRF__", _esc(_csrf_token())))
     return Response(html, mimetype="text/html")
 
 
@@ -1104,9 +1162,7 @@ def _prompt_disk_banner():
 
 
 def _prompt_token():
-    if not session.get("ai_csrf"):
-        session["ai_csrf"] = secrets.token_urlsafe(32)
-    return session.get("ai_csrf") or ""
+    return _csrf_token()
 
 
 def _prompt_text(key):
@@ -1298,6 +1354,7 @@ a{color:#e0b862;font-size:12px;display:inline-block;margin-top:16px;text-decorat
 <form class=box method=post>
   <h1>MacRandle Acres</h1><div class=sub>Admin sign-in</div>
   <!--MSG-->
+  <input type="hidden" name="csrf" value="__CSRF__">
   <input type=hidden name=next value="__NEXT__">
   <input type=password name=password placeholder="Admin password" autofocus autocomplete=current-password>
   <button type=submit>Sign in</button>
@@ -1364,7 +1421,8 @@ def admin_scorecards():
         guide += "<li><b>%s</b>: %s</li>" % (_esc(label), _esc(src))
     html = (BUILDER_HTML.replace("__ROWS__", rows).replace("__FIELDS__", fields)
             .replace("__GUIDE__", guide)
-            .replace("__METRIC_KEYS__", json.dumps([m[0] for m in SCORE_METRICS])))
+            .replace("__METRIC_KEYS__", json.dumps([m[0] for m in SCORE_METRICS]))
+            .replace("__CSRF_JS__", json.dumps(_csrf_token())))
     return Response(_admin_tool_page(html, "/"), mimetype="text/html")
 
 
@@ -1372,6 +1430,9 @@ def admin_scorecards():
 def api_scorecard():
     if not session.get("admin"):
         return jsonify(ok=False, error="unauthorized"), 401
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     data = request.get_json(silent=True) or {}
     src = data.get("metrics")
     # Only current keys are stored. Extra keys in the request, including retired
@@ -1395,6 +1456,9 @@ def api_scorecard():
 def api_scorecard_delete():
     if not session.get("admin"):
         return jsonify(ok=False, error="unauthorized"), 401
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     sid = (request.get_json(silent=True) or {}).get("id")
     store = load_scorecards()
     if sid in store:
@@ -1481,10 +1545,11 @@ th{color:#5c635e;font-weight:600}
 </div></div>
 <script>
 var METRICS=__METRIC_KEYS__;
+var CSRF=__CSRF_JS__;
 document.getElementById('create').addEventListener('click',function(){
   var m={};METRICS.forEach(function(k){var el=document.getElementsByName(k)[0];m[k]=parseInt(el&&el.value||0)||0;});
   var body={client:document.getElementById('client').value,month:document.getElementById('month').value,note:document.getElementById('note').value,metrics:m};
-  fetch('/api/scorecard',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)})
+  fetch('/api/scorecard',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},credentials:'same-origin',body:JSON.stringify(body)})
    .then(function(r){return r.json();}).then(function(j){
      if(!j.ok){alert('Error: '+(j.error||'failed'));return;}
      var url=location.origin+j.url,r=document.getElementById('result');r.style.display='block';
@@ -1497,7 +1562,7 @@ document.getElementById('create').addEventListener('click',function(){
 });
 document.querySelectorAll('.del').forEach(function(b){b.addEventListener('click',function(){
   if(!confirm('Delete this scorecard?'))return;
-  fetch('/api/scorecard/delete',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id:b.getAttribute('data-id')})}).then(function(){location.reload();});
+  fetch('/api/scorecard/delete',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},credentials:'same-origin',body:JSON.stringify({id:b.getAttribute('data-id')})}).then(function(){location.reload();});
 });});
 </script></body></html>"""
 
@@ -2621,19 +2686,17 @@ def admin_bookings():
                  "<td class='act'>%s<a class='addcal' href='%s' target='_blank' rel='noopener'>Add &#8599;</a>"
                  "<form method='post' action='/admin/bookings/delete' class='delf' "
                  "onsubmit=\"return confirm('Remove this booking? This frees the time slot.')\">"
-                 "<input type='hidden' name='slot' value='%s'>"
+                 "%s<input type='hidden' name='slot' value='%s'>"
                  "<button class='del' title='Delete booking'>&#10005;</button></form></td></tr>") % (
                  tag, _esc(when), tag, _esc(b.get("name", "")), _esc(b.get("email", "")),
-                 _esc(b.get("email", "")), _esc(b.get("phone", "")), sms_cell, join_html, _esc(gl), _esc(b.get("slot", "")))
+                 _esc(b.get("email", "")), _esc(b.get("phone", "")), sms_cell, join_html, _esc(gl),
+                 _csrf_field(), _esc(b.get("slot", "")))
     if not rows:
         rows = "<tr><td colspan=6 style='opacity:.5'>No calls booked yet.</td></tr>"
     return Response(_admin_tool_page(BOOKINGS_HTML.replace("__ROWS__", rows), "/"), mimetype="text/html")
 
 
-@app.route("/admin/smtp-test")
-def admin_smtp_test():
-    if not session.get("admin"):
-        return redirect("/admin/login?next=/admin/smtp-test")
+def _smtp_diag():
     host = os.getenv("SMTP_HOST", "").strip()
     user = os.getenv("SMTP_USER", "").strip()
     pw = os.getenv("SMTP_PASS", "")
@@ -2653,16 +2716,11 @@ def admin_smtp_test():
              "LEAD_EMAIL  = %r  (alert goes here)" % ORG_EMAIL,
              "SMTP_PASS   raw_len=%d  login_len=%d  (login strips spaces)"
              % (len(pw), len(pw_norm))]
-    if not (host and user and pw_norm):
-        lines.append("\nRESULT: One of HOST/USER/PASS is missing -> emails are OFF.")
-        return Response("\n".join(lines), mimetype="text/plain")
+    ready = bool(host and user and pw_norm)
+    return lines, ready, host, user, pw_norm, frm
 
-    if request.args.get("send") != "1":
-        lines.append("\nConfig looks complete. No test email sent (safe view).")
-        lines.append("To actually send a live test email to %s, load:" % ORG_EMAIL)
-        lines.append("    /admin/smtp-test?send=1")
-        return Response("\n".join(lines), mimetype="text/plain")
 
+def _smtp_send_test(lines, host, user, pw_norm, frm):
     def _attempt(mode):
         import smtplib
         from email.message import EmailMessage
@@ -2696,10 +2754,46 @@ def admin_smtp_test():
     return Response("\n".join(lines), mimetype="text/plain")
 
 
-@app.route("/admin/reminders/run")
+@app.route("/admin/smtp-test", methods=["GET", "POST"])
+def admin_smtp_test():
+    if not session.get("admin"):
+        return redirect("/admin/login?next=/admin/smtp-test")
+    lines, ready, host, user, pw_norm, frm = _smtp_diag()
+    if request.method == "POST":
+        denied = _csrf_forbidden()
+        if denied:
+            return denied
+        if not ready:
+            lines.append("\nRESULT: One of HOST/USER/PASS is missing -> emails are OFF.")
+            return Response("\n".join(lines), mimetype="text/plain")
+        return _smtp_send_test(lines, host, user, pw_norm, frm)
+    if not ready:
+        lines.append("\nRESULT: One of HOST/USER/PASS is missing -> emails are OFF.")
+        form = ""
+    else:
+        lines.append("\nConfig looks complete. No test email sent (safe view).")
+        lines.append("Use the button on this page to send a live test email to %s." % ORG_EMAIL)
+        form = ("<form method='post' action='/admin/smtp-test'>%s"
+                "<button type='submit'>Send test email</button></form>" % _csrf_field())
+    page = ("<!doctype html><html><head><meta charset=utf-8><title>SMTP test</title></head>"
+            "<body><pre>%s</pre>%s</body></html>") % (_esc("\n".join(lines)), form)
+    return Response(page, mimetype="text/html")
+
+
+@app.route("/admin/reminders/run", methods=["GET", "POST"])
 def admin_reminders_run():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/bookings")
+    if request.method != "POST":
+        page = ("<!doctype html><html><head><meta charset=utf-8><title>Reminders</title></head><body>"
+                "<p>Run the reminder check. This sends due reminder emails.</p>"
+                "<form method='post' action='/admin/reminders/run'>%s"
+                "<button type='submit'>Run reminder check</button></form>"
+                "</body></html>") % _csrf_field()
+        return Response(page, mimetype="text/html")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     n = process_reminders()
     smtp_on = bool(os.getenv("SMTP_HOST", "").strip() and os.getenv("SMTP_PASS", "").strip())
     msg = ("Reminder check ran. Sent %d reminder email(s) this pass.\n"
@@ -2713,6 +2807,9 @@ def admin_reminders_run():
 def admin_bookings_delete():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/bookings")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     slot = str(request.form.get("slot", "")).strip()
     if slot:
         with _leads_lock:
@@ -3160,12 +3257,14 @@ def admin_settings():
         tail = _esc(stored[-4:]) if len(stored) >= 4 else "&bull;&bull;&bull;&bull;"
         status = ("<div class='ok'>&#10003; A key is saved (ends in <b>%s</b>). AI features are ready.</div>"
                   "<form method='post' action='/admin/settings/ai-key' style='margin-top:10px'>"
-                  "<input type='hidden' name='clear' value='1'>"
-                  "<button class='rm' type='submit' onclick=\"return confirm('Remove the saved API key?')\">Remove saved key</button></form>") % tail
+                  "%s<input type='hidden' name='clear' value='1'>"
+                  "<button class='rm' type='submit' onclick=\"return confirm('Remove the saved API key?')\">Remove saved key</button></form>") % (
+                  tail, _csrf_field())
     else:
         status = "<div class='no'>No API key set yet. Paste one below to turn on the &ldquo;Optimize notes with AI&rdquo; button.</div>"
     saved = "<div class='flash'>Saved &#10003;</div>" if request.args.get("saved") else ""
-    html = SETTINGS_HTML.replace("__STATUS__", status).replace("__FLASH__", saved)
+    html = (SETTINGS_HTML.replace("__STATUS__", status).replace("__FLASH__", saved)
+            .replace("__CSRF__", _esc(_csrf_token())))
     return Response(_admin_tool_page(html, "/"), mimetype="text/html")
 
 
@@ -3173,6 +3272,9 @@ def admin_settings():
 def admin_settings_ai_key():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/settings")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     s = load_settings()
     if request.form.get("clear"):
         s.pop("anthropic_api_key", None)
@@ -3200,7 +3302,7 @@ h1{font-size:23px;color:#234F3D}a.back{font-size:13px;color:#5c635e;text-decorat
 .no{background:#fbf0e7;color:#a4632a;border-radius:10px;padding:11px 13px;font-size:14px;font-weight:600}
 .flash{background:#234F3D;color:#f6f4ec;border-radius:10px;padding:9px 13px;font-size:14px;font-weight:700;margin-bottom:14px;display:inline-block}
 form.set{margin-top:16px;display:flex;gap:9px;flex-wrap:wrap}
-form.set input{flex:1;min-width:220px;padding:12px 13px;border:1px solid rgba(35,79,61,.2);border-radius:10px;font-size:14px;font-family:inherit}
+form.set input[type=password]{flex:1;min-width:220px;padding:12px 13px;border:1px solid rgba(35,79,61,.2);border-radius:10px;font-size:14px;font-family:inherit}
 form.set input:focus{outline:2px solid rgba(199,154,59,.4)}
 form.set button{border:none;background:linear-gradient(135deg,#2a5c47,#1a3b2d);color:#f6f4ec;font-weight:700;font-size:14px;padding:12px 20px;border-radius:10px;cursor:pointer}
 .rm{border:none;background:none;color:#c0392b;font-weight:700;font-size:13px;cursor:pointer;padding:6px 0;text-decoration:underline}
@@ -3213,6 +3315,7 @@ __FLASH__
   <p class="d">Powers the &ldquo;Optimize all notes with AI&rdquo; button in the audit tool. Paste your Anthropic API key once and it's stored on your server &mdash; no need to touch Render.</p>
   __STATUS__
   <form class="set" method="post" action="/admin/settings/ai-key" autocomplete="off">
+    <input type="hidden" name="csrf" value="__CSRF__">
     <input type="password" name="key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
     <button type="submit">Save key</button>
   </form>
@@ -3236,18 +3339,23 @@ def admin_audits():
                  "<td class='act'><a class='open' href='/admin/audits/%s'>Open</a>"
                  "<form method='post' action='/admin/audits/%s/delete' class='delf' "
                  "onsubmit=\"return confirm('Delete this audit?')\">"
-                 "<button class='del' title='Delete'>&#10005;</button></form></td></tr>") % (
+                 "%s<button class='del' title='Delete'>&#10005;</button></form></td></tr>") % (
                  _esc(a.get("id", "")), _esc(a.get("client", "") or "Untitled"), _esc(created),
-                 p["pct"], p["pct"], flag, _esc(a.get("id", "")), _esc(a.get("id", "")))
+                 p["pct"], p["pct"], flag, _esc(a.get("id", "")), _esc(a.get("id", "")), _csrf_field())
     if not rows:
         rows = "<tr><td colspan=4 style='opacity:.5'>No audits yet. Create your first one above.</td></tr>"
-    return Response(_admin_tool_page(AUDITS_LIST_HTML.replace("__ROWS__", rows), "/"), mimetype="text/html")
+    page = (AUDITS_LIST_HTML.replace("__ROWS__", rows)
+            .replace("__CSRF__", _esc(_csrf_token())))
+    return Response(_admin_tool_page(page, "/"), mimetype="text/html")
 
 
 @app.route("/admin/audits/new", methods=["POST"])
 def admin_audit_new():
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/audits")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     client = _clean_line(request.form.get("client", ""))[:120] or "Untitled client"
     aid = secrets.token_urlsafe(6)
     now = datetime.datetime.utcnow().isoformat(timespec="seconds")
@@ -3277,7 +3385,8 @@ def admin_audit_view(aid):
         "<a href='/admin/audits/debug' target='_blank'>details</a></div>")
     html = (AUDIT_HTML.replace("__SECTIONS__", sections)
             .replace("__AUDIT__", payload).replace("__AID__", _esc(aid))
-            .replace("__SHAREURL__", _esc(share_url)).replace("__PERSISTBANNER__", banner))
+            .replace("__SHAREURL__", _esc(share_url)).replace("__PERSISTBANNER__", banner)
+            .replace("__CSRF_JS__", json.dumps(_csrf_token())))
     html = _admin_tool_page(html, "/")
     resp = Response(html, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
@@ -3288,6 +3397,9 @@ def admin_audit_view(aid):
 def admin_audit_save(aid):
     if not session.get("admin"):
         return jsonify(ok=False), 403
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     data = request.get_json(silent=True) or {}
     # Custom (per-audit) items the user added, whitelisted by id pattern + non-empty title.
     clean_custom, seen = [], set()
@@ -3371,6 +3483,9 @@ def _extract_json(s):
 def admin_audit_optimize(aid):
     if not session.get("admin"):
         return jsonify(ok=False), 403
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     key = get_ai_key()
     if not key:
         return jsonify(ok=False, error="AI isn't set up yet. Add your Anthropic API key under Admin → Settings."), 400
@@ -3423,6 +3538,9 @@ def admin_audit_optimize(aid):
 def admin_audit_delete(aid):
     if not session.get("admin"):
         return redirect("/admin/login?next=/admin/audits")
+    denied = _csrf_forbidden()
+    if denied:
+        return denied
     with _leads_lock:
         v = [x for x in load_audits() if x.get("id") != aid]
         save_audits(v)
@@ -3547,6 +3665,7 @@ td.act{white-space:nowrap;text-align:right}a.open{margin-right:8px}
 <div class="top"><h1>Facebook Profile Audits</h1><a class="back" href="/">&larr; Site</a></div>
 <p class="sub">Run a branded profile audit for each client, track what needs work, and hand them the fix list.</p>
 <form class="new" method="post" action="/admin/audits/new">
+<input type="hidden" name="csrf" value="__CSRF__">
 <input name="client" placeholder="Client name (e.g. Jane Smith — Keller Williams)" autocomplete="off" required>
 <button type="submit">+ New audit</button></form>
 <table><thead><tr><th>Client</th><th>Started</th><th>Progress</th><th></th></tr></thead>
@@ -3797,7 +3916,8 @@ function renderFix(){
   fixNone.style.display=any?'none':'block';
 }
 var dirty=false, retryT=null;
-function payload(){ return JSON.stringify({client:cli.value, items:items, custom:custom, hidden:hidden}); }
+var CSRF=__CSRF_JS__;
+function payload(){ return JSON.stringify({client:cli.value, items:items, custom:custom, hidden:hidden, csrf:CSRF}); }
 function setSaveUI(state){
   var m={ok:'Saved \\u2713',dirty:'Unsaved changes\\u2026',saving:'Saving\\u2026',err:'\\u26A0 Not saved \\u2014 retrying'};
   savedInd.className='saved saved-'+state; savedInd.textContent=m[state]||'';
@@ -3807,7 +3927,7 @@ function doSave(cb){
   if(timer){clearTimeout(timer);timer=null;}
   if(retryT){clearTimeout(retryT);retryT=null;}
   setSaveUI('saving');
-  return fetch('/admin/audits/'+AID,{method:'POST',headers:{'Content-Type':'application/json'},body:payload()})
+  return fetch('/admin/audits/'+AID,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},body:payload()})
    .then(function(r){ if(!r.ok)throw 0; return r.json(); })
    .then(function(j){ if(j&&j.ok){ dirty=false; setSaveUI('ok'); if(cb)cb(j); } else { throw 0; } })
    .catch(function(){ setSaveUI('err'); retryT=setTimeout(save,3000); if(cb)cb(null); });
@@ -3855,7 +3975,7 @@ document.getElementById('aiopt').onclick=function(){
   if(!payload.length){ msg.textContent='Add a few notes first, then I can polish them.'; return; }
   var backup={}; payload.forEach(function(p){ backup[p.id]=(items[p.id]||{}).note||''; });
   btn.disabled=true; btn.textContent='\\u2728 Polishing '+payload.length+' note'+(payload.length>1?'s':'')+'\\u2026'; msg.textContent='';
-  fetch('/admin/audits/'+AID+'/optimize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes:payload})})
+  fetch('/admin/audits/'+AID+'/optimize',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},body:JSON.stringify({notes:payload,csrf:CSRF})})
     .then(function(r){return r.json();}).then(function(j){
       btn.disabled=false; btn.textContent='\\u2728 Optimize all notes with AI';
       if(j&&j.ok&&j.notes){

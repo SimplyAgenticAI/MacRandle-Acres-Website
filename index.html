@@ -1193,7 +1193,7 @@ var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').
    return;
   }
   if(eSave) eSave.textContent='Saving…';
-  fetch('/api/content',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(data)})
+  fetch('/api/content',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':window.__CSRF__||''},credentials:'same-origin',body:JSON.stringify(data)})
    .then(function(r){return r.json();})
    .then(function(j){ if(eSave) eSave.textContent='✓ Save changes';
     if(j&&j.ok){ dirty=false; setEditing(false); toast('Saved! Changes are live, back to the normal view.'); }

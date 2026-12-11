@@ -492,7 +492,7 @@ document.querySelectorAll('.reveal:not(.in)').forEach(function(el){io.observe(el
  function doSave(){var data=collect();
   if(mode==='local'){try{localStorage.setItem(LKEY,JSON.stringify(data));dirty=false;setEditing(false);toast('Saved to this browser, Export to publish.');}catch(e){toast('Could not save locally');}return;}
   if(eSave)eSave.textContent='Saving…';
-  fetch('/api/content',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({page:PAGE,content:data})})
+  fetch('/api/content',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':window.__CSRF__||''},credentials:'same-origin',body:JSON.stringify({page:PAGE,content:data})})
    .then(function(r){return r.json();}).then(function(j){if(eSave)eSave.textContent='✓ Save changes';
     if(j&&j.ok){dirty=false;setEditing(false);toast('Saved! Your hub is live, back to normal view.');}else{toast('Save failed'+(j&&j.error?': '+j.error:''));}})
    .catch(function(){if(eSave)eSave.textContent='✓ Save changes';toast('Save failed, sign in again at /admin/login');});}

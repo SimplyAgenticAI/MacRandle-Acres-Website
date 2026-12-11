@@ -219,7 +219,11 @@ class SmsComplianceTests(unittest.TestCase):
             rows = {row["email"]: row for row in site.load_bookings()}
             self._assert_consent_record(rows["ada@example.com"], False)
             self._assert_consent_record(rows["grace@example.com"], True)
-            self.client.post("/admin/login", data={"password": "test-admin", "next": "/admin/bookings"})
+            site._RL.pop("login", None)
+            page = self.client.get("/admin/login?next=/admin/bookings")
+            token = re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+            self.client.post("/admin/login", data={
+                "password": "test-admin", "next": "/admin/bookings", "csrf": token})
             admin = self.client.get("/admin/bookings").get_data(as_text=True)
             self.assertIn("SMS consent", admin)
             self.assertIn(">Yes<", admin)
@@ -324,7 +328,11 @@ class SmsComplianceTests(unittest.TestCase):
                     self._assert_consent_record(rows["grace@example.com"], True)
                     self.assertTrue(any("SMS consent: No" in body for body in sent))
                     self.assertTrue(any("SMS consent: Yes" in body and site.SMS_CONSENT_TEXT in body for body in sent))
-                    self.client.post("/admin/login", data={"password": "test-admin", "next": "/admin/ai-employees"})
+                    site._RL.pop("login", None)
+                    page = self.client.get("/admin/login?next=/admin/ai-employees")
+                    token = re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+                    self.client.post("/admin/login", data={
+                        "password": "test-admin", "next": "/admin/ai-employees", "csrf": token})
                     admin = self.client.get("/admin/ai-employees").get_data(as_text=True)
                     self.assertIn("SMS consent:", admin)
                     self.assertIn(site._esc(site.SMS_CONSENT_TEXT), admin)
@@ -346,7 +354,11 @@ class SmsComplianceTests(unittest.TestCase):
             rows = {row["email"]: row for row in site.load_leads()}
             self._assert_consent_record(rows["ada@example.com"], False)
             self._assert_consent_record(rows["grace@example.com"], True)
-            self.client.post("/admin/login", data={"password": "test-admin", "next": "/admin/leads"})
+            site._RL.pop("login", None)
+            page = self.client.get("/admin/login?next=/admin/leads")
+            token = re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+            self.client.post("/admin/login", data={
+                "password": "test-admin", "next": "/admin/leads", "csrf": token})
             admin = self.client.get("/admin/leads").get_data(as_text=True)
             self.assertIn("SMS consent:", admin)
             self.assertIn(site._esc(site.SMS_CONSENT_TEXT), admin)

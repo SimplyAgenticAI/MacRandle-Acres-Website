@@ -1,5 +1,6 @@
 """GA4 checkout events, and the IP and cookie exclusions around them."""
 import os
+import re
 import unittest
 from unittest.mock import patch
 
@@ -108,7 +109,10 @@ class AnalyticsTests(unittest.TestCase):
         self.assertNotIn("googletagmanager", html)
 
     def test_signed_in_admin_is_not_tracked(self):
-        self.client.post("/admin/login", data={"password": "test-admin", "next": "/"})
+        site._RL.pop("login", None)
+        page = self.client.get("/admin/login")
+        token = re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+        self.client.post("/admin/login", data={"password": "test-admin", "next": "/", "csrf": token})
         html = self.client.get("/").get_data(as_text=True)
         self.assertNotIn("googletagmanager", html)
 
