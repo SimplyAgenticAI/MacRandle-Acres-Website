@@ -205,9 +205,9 @@ class AiEmployeeTests(unittest.TestCase):
         start = self.client.get("/ai-employee/start")
         self.assertEqual(start.status_code, 200)
         html = start.get_data(as_text=True)
-        self.assertIn("Your first AI agent, a Lucid Marketing setup", html)
+        self.assertIn("AI agent setup or optimization, a Lucid Marketing call", html)
         self.assertNotIn("Package interest", html)
-        self.assertIn("Your first AI agent, set up with you on a call. $149 one-time.", html)
+        self.assertIn("AI agent setup or optimization on a call with Jeff. $149 one-time.", html)
         self.assertNotIn("one-hour", html)
         self.assertNotIn("$200", html)
         self.assertIn('href="/book?type=agent"', html)
@@ -276,7 +276,7 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertIn("Business: Lucid Marketing, by MacRandle Acres", hub)
         self.assertIn("Lucid Mage: dreams, music, art", hub)
         self.assertIn("$149 one-time.", hub)
-        self.assertIn("Your first AI agent, set up with you on a call.", hub)
+        self.assertIn("AI Agent Setup or Optimization", hub)
         self.assertNotIn("one-hour", hub)
         self.assertNotIn("One hour", hub)
         self.assertNotIn("$200", hub)
@@ -311,7 +311,7 @@ class AiEmployeeTests(unittest.TestCase):
             self.assertEqual(self.client.get(path).status_code, 200, path)
 
         plain = self.client.get("/book").get_data(as_text=True)
-        self.assertIn("<h1>Your first AI agent setup</h1>", plain)
+        self.assertIn("<h1>AI agent setup or optimization</h1>", plain)
         self.assertIn("Pay $149 and get started", plain)
         self.assertNotIn("Book your Growth Audit call", plain)
         pre = self.client.get("/book?service=ai-employee&name=%3CAda%3E+Lovelace&email=ada@example.com&phone=4105550199")
@@ -347,9 +347,9 @@ class AiEmployeeTests(unittest.TestCase):
             "ai_opt": "Optional support: $97/mo.",
             "aiemp_p": "$497 one-time setup",
             "ai_offer_price_lm": "$200 <span>one-time.</span>",
-            "ai_offer_h_lm": "Your first AI agent, set up with you on a one-hour call.",
+            "ai_offer_h_lm": "Old one-hour headline.",
             "aiemp_price_lm": "$200 one-time.",
-            "aiemp_h3_lm": "Your first AI agent, set up with you on a one-hour call.",
+            "aiemp_h3_lm": "Old one-hour headline.",
             "aiemp_eye_lm": "One hour, together",
             "soc_yt": "marketing wisdom",
             "saai_tag": "Live demo soon",
@@ -374,7 +374,7 @@ class AiEmployeeTests(unittest.TestCase):
         for key, html_value in (
             ("hero_name_lm", "Jeff Randle"),
             ("lk_fbprofile_lm", "https://www.facebook.com/TheLucidMage"),
-            ("ai_offer_h_149", "Your first AI agent, set up with you on a call."),
+            ("ai_offer_h_149", "AI Agent Setup or Optimization"),
         ):
             shown[key] = disk[key] if key in disk and disk[key] is not None else html_value
         self.assertEqual(shown["hero_name_lm"], "Jeff Randle")
@@ -399,7 +399,7 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertIn('<p id="sub">Pick a time that works.</p>', agent)
         self.assertNotIn("30 minutes with Jeff Randle. Pick a time that works.", agent)
         plain = self.client.get("/book").get_data(as_text=True)
-        self.assertIn("<h1>Your first AI agent setup</h1>", plain)
+        self.assertIn("<h1>AI agent setup or optimization</h1>", plain)
         self.assertIn("Pay $149 and get started", plain)
         self.assertNotIn("30 minutes with Jeff Randle. Pick a time that works.", plain)
         audit = self.client.get("/book?type=audit").get_data(as_text=True)
@@ -488,7 +488,7 @@ class AiEmployeeTests(unittest.TestCase):
         self.assertIn("pay_149_click", home)
         self.assertNotIn("\u2014", home)
         hub = self.client.get("/hub").get_data(as_text=True)
-        card = hub.split("aiemp_h3_149", 1)[1].split("saai_eyebrow_lm", 1)[0]
+        card = hub.split("aiemp_h3_149_v2", 1)[1].split("saai_eyebrow_lm", 1)[0]
         self.assertLess(card.index(stripe), card.index(note))
         self.assertLess(card.index(note), card.index("Book a Lucid Marketing call"))
         self.assertIn("pay_149_click", hub)
