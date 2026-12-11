@@ -256,9 +256,10 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("Manage or cancel a booked call", _meta_description(cancel))
         self.assertEqual(_canonical(cancel), ORIGIN + "/book/cancel")
 
-        room = self.client.get("/m/Room_1").get_data(as_text=True)
-        self.assertIn("Join your booked video call", _meta_description(room))
-        self.assertEqual(_canonical(room), ORIGIN + "/m/Room_1")
+        room = self.client.get("/m/Room_1")
+        self.assertEqual(room.status_code, 404)
+        self.assertEqual(room.headers.get("X-Robots-Tag"), "noindex")
+        self.assertIn('name="robots" content="noindex"', room.get_data(as_text=True))
 
         missing_audit = self.client.get("/audit/missing")
         self.assertEqual(missing_audit.status_code, 404)

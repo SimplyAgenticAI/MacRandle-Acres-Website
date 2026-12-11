@@ -22,7 +22,11 @@ ET = ZoneInfo("America/New_York")
 
 THEMES = ("halloween", "thanksgiving", "winter", "default")
 
-STYLESHEET_TAG = '<link rel="stylesheet" href="/seasonal.css">'
+STYLESHEET_TAG = (
+    '<link rel="preload" href="/seasonal.css" as="style" '
+    "onload=\"this.onload=null;this.rel='stylesheet'\">"
+    '<noscript><link rel="stylesheet" href="/seasonal.css"></noscript>'
+)
 
 # Inline size keeps the mark's layout put even before the stylesheet applies.
 # Display is left to seasonal.css, which shows only the active symbol.

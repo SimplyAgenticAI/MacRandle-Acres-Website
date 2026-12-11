@@ -139,7 +139,31 @@ def _security_headers(resp):
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    resp.headers.setdefault("Content-Security-Policy-Report-Only", _csp_report_only())
     return resp
+
+
+def _csp_report_only():
+    """Report-only policy for what the public pages actually load. Not enforced."""
+    return "; ".join((
+        "default-src 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com "
+        "https://www.google-analytics.com https://connect.facebook.net https://meet.jit.si",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: https://www.google-analytics.com https://www.googletagmanager.com "
+        "https://www.facebook.com https://connect.facebook.net https://www.google.com",
+        "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com "
+        "https://www.googletagmanager.com https://www.google.com https://stats.g.doubleclick.net "
+        "https://www.facebook.com https://connect.facebook.net https://meet.jit.si "
+        "https://checkout.stripe.com https://buy.stripe.com https://api.stripe.com",
+        "frame-src https://meet.jit.si https://www.facebook.com https://js.stripe.com "
+        "https://hooks.stripe.com https://checkout.stripe.com https://buy.stripe.com",
+        "form-action 'self' https://checkout.stripe.com https://buy.stripe.com",
+        "media-src 'self' https://meet.jit.si blob:",
+    ))
 
 
 def client_ip():
@@ -1029,6 +1053,25 @@ def _admin_tool_page(html, nxt="/"):
     return html
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_formula_safe(value):
+    """Stop a spreadsheet from treating a lead cell as a formula."""
+    text = "" if value is None else str(value)
+    if text[:1] in _CSV_FORMULA_PREFIXES:
+        return "'" + text
+    return text
+
+
+def _admin_password_ok(given):
+    """Constant-time check. Both sides are hashed so length does not leak."""
+    given = given if isinstance(given, str) else ""
+    actual = hashlib.sha256(given.encode("utf-8")).digest()
+    expected = hashlib.sha256(ADMIN_PASSWORD.encode("utf-8")).digest()
+    return hmac.compare_digest(actual, expected)
+
+
 def _csrf_token():
     """Session token shared by admin forms and the public upgrade form."""
     if not session.get("ai_csrf"):
@@ -1072,7 +1115,7 @@ def admin_login():
             return _login_page("Your session expired. Refresh this page and try again.", nxt), 403
         if not rate_ok("login", client_ip(), 8, 900):
             return _login_page("Too many attempts. Please wait a few minutes and try again.", nxt), 429
-        if request.form.get("password", "") == ADMIN_PASSWORD:
+        if _admin_password_ok(request.form.get("password", "")):
             session["admin"] = True
             return redirect(nxt)
         return _login_page("Incorrect password.", nxt), 401
@@ -1959,10 +2002,11 @@ def admin_leads_csv():
     w.writerow(["date", "name", "email", "phone"] + [lbl for _, lbl in LEAD_QS]
                + ["sms_consent", "sms_consent_at", "sms_consent_text"])
     for r in load_leads():
-        w.writerow([r.get("t", ""), r.get("name", ""), r.get("email", ""), r.get("phone", "")]
-                   + [r.get(k, "") for k, _ in LEAD_QS]
-                   + ["yes" if r.get("sms_consent") else "no",
-                      r.get("sms_consent_at", ""), r.get("sms_consent_text", "")])
+        cells = [r.get("t", ""), r.get("name", ""), r.get("email", ""), r.get("phone", "")]
+        cells += [r.get(k, "") for k, _ in LEAD_QS]
+        cells += ["yes" if r.get("sms_consent") else "no",
+                  r.get("sms_consent_at", ""), r.get("sms_consent_text", "")]
+        w.writerow([_csv_formula_safe(cell) for cell in cells])
     resp = Response(out.getvalue(), mimetype="text/csv")
     resp.headers["Content-Disposition"] = "attachment; filename=leads.csv"
     return resp
@@ -2603,22 +2647,39 @@ def book_page():
     return resp
 
 
+def _noindex(resp):
+    """Keep private call pages out of search results."""
+    resp.headers["X-Robots-Tag"] = "noindex"
+    ctype = resp.mimetype or ""
+    if "html" in ctype:
+        body = resp.get_data(as_text=True)
+        if 'name="robots"' not in body and "name=robots" not in body:
+            body = body.replace(
+                "</head>", '<meta name="robots" content="noindex">\n</head>', 1)
+            resp.set_data(body)
+    return resp
+
+
 @app.route("/m/<room>")
 def meeting_page(room):
     room = re.sub(r"[^A-Za-z0-9_-]", "", room)[:80]
     if not room:
         return redirect("/book")
     bk = next((b for b in load_bookings() if b.get("room") == room), None)
+    if not bk:
+        resp = page_not_found(None)
+        return _noindex(resp)
     when = ""
-    if bk and bk.get("slot"):
+    if bk.get("slot"):
         try:
             when = _fmt_when(datetime.datetime.fromisoformat(bk["slot"]))
         except Exception:
             when = ""
     html = (MEET_HTML.replace("__ROOM__", room)
-            .replace("__WHEN__", _esc(when) or "Growth Audit call"))
+            .replace("__WHEN__", _esc(when) or "Your call with Jeff"))
     resp = Response(html, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-store"
+    _noindex(resp)
     # This page must be allowed to use the camera/mic (the global policy blocks them).
     resp.headers["Permissions-Policy"] = (
         'camera=(self "https://meet.jit.si"), microphone=(self "https://meet.jit.si"), '
@@ -2635,7 +2696,8 @@ def book_cancel():
 
     def page(msg, btn=""):
         html = CANCEL_HTML.replace("__MSG__", msg).replace("__BTN__", btn)
-        return Response(html, mimetype="text/html")
+        resp = Response(html, mimetype="text/html")
+        return _noindex(resp)
 
     if not valid:
         return page("This cancellation link is invalid, or the booking has already been cancelled. "
@@ -3028,6 +3090,7 @@ tr.upcoming .tg{background:rgba(35,79,61,.1);color:#234F3D}tr.past .tg{backgroun
 
 CANCEL_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Manage your call - MacRandle Acres</title>
+<meta name="robots" content="noindex">
 <meta name="description" content="Manage or cancel a booked call with Jeff Randle. Lucid Marketing, by MacRandle Acres.">
 <link rel="canonical" href="https://www.macrandleacres.com/book/cancel">
 <link rel="icon" href="/favicon.ico">
@@ -3053,7 +3116,8 @@ a{color:#a97f2a;font-weight:600}
 
 
 MEET_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>Growth Audit call - MacRandle Acres</title>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>Your call with Jeff</title>
+<meta name="robots" content="noindex">
 <meta name="description" content="Join your booked video call with Jeff Randle. Lucid Marketing, by MacRandle Acres.">
 <link rel="canonical" href="https://www.macrandleacres.com/m/__ROOM__">
 <link rel="icon" href="/favicon.ico">
@@ -3069,7 +3133,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:#12261d;color:#f6f4ec;d
 #fallback{position:absolute;inset:auto 0 0 0;top:58px;display:grid;place-items:center;padding:30px;text-align:center}
 #fallback a{color:#e0b862;font-weight:700}
 </style></head><body>
-<div id="bar"><div class="mk">M</div><div><div class="t">MacRandle Acres</div><div class="s">Growth Audit call &middot; __WHEN__</div></div>
+<div id="bar"><div class="mk">M</div><div><div class="t">MacRandle Acres</div><div class="s">__WHEN__</div></div>
 <div class="sp"></div><a href="https://meet.jit.si/__ROOM__" target="_blank" rel="noopener">Open in new tab &#8599;</a></div>
 <div id="meet"><div id="fallback"><p>Loading your secure video room&hellip;<br><br>If it doesn't appear, <a href="https://meet.jit.si/__ROOM__" target="_blank" rel="noopener">click here to join in a new tab</a>.</p></div></div>
 <script src="https://meet.jit.si/external_api.js"></script>
@@ -3082,7 +3146,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:#12261d;color:#f6f4ec;d
       roomName:'__ROOM__',
       parentNode:mount,
       width:'100%',height:'100%',
-      configOverwrite:{prejoinPageEnabled:true,disableDeepLinking:true,subject:'Growth Audit call'},
+      configOverwrite:{prejoinPageEnabled:true,disableDeepLinking:true,subject:'Your call with Jeff'},
       interfaceConfigOverwrite:{MOBILE_APP_PROMO:false,SHOW_JITSI_WATERMARK:false,SHOW_CHROME_EXTENSION_BANNER:false,DEFAULT_BACKGROUND:'#12261d'}
     });
     api.addEventListener('readyToClose',function(){window.location.href='/';});
