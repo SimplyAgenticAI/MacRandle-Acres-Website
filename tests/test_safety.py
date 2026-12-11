@@ -15,8 +15,6 @@ os.environ["SECRET_KEY"] = "test-secret-key"
 os.environ["ADMIN_PASSWORD"] = "test-admin"
 
 import app as site
-from werkzeug.middleware.proxy_fix import ProxyFix
-from werkzeug.test import EnvironBuilder
 
 
 def _read(path, binary=False):
@@ -45,47 +43,39 @@ class RateLimitTrustTests(unittest.TestCase):
         for ip in ips:
             store.pop(ip, None)
 
-    def test_client_ip_uses_the_proxy_appended_hop(self):
-        with site.app.test_request_context(
-                "/", headers={"X-Forwarded-For": "1.1.1.1, 203.0.113.10"}):
+    def _cloudflare(self, ip, spoof="198.51.100.9", proxy="10.0.0.8"):
+        """Public Render request: Cloudflare saw `ip`, the caller forged the left hop."""
+        return {
+            "CF-Ray": "8ebfa3c389291234-EWR",
+            "CF-Connecting-IP": ip,
+            "X-Forwarded-For": "%s, %s, %s" % (spoof, ip, proxy),
+        }
+
+    def test_client_ip_uses_cloudflare_or_the_first_forwarded_address(self):
+        with site.app.test_request_context("/", headers={
+            "CF-Ray": "8ebfa3c389291234-EWR",
+            "CF-Connecting-IP": "203.0.113.10",
+            "True-Client-IP": "198.51.100.1",
+            "X-Forwarded-For": "1.1.1.1, 203.0.113.10, 10.0.0.8",
+        }):
             self.assertEqual(site.client_ip(), "203.0.113.10")
+        with site.app.test_request_context("/", headers={
+            "CF-Ray": "8ebfa3c389291234-EWR",
+            "True-Client-IP": "203.0.113.50",
+            "X-Forwarded-For": "1.1.1.1, 10.0.0.8",
+        }):
+            self.assertEqual(site.client_ip(), "203.0.113.50")
+        # No CF-Ray: a supplied CF-Connecting-IP is not treated as Cloudflare's.
+        with site.app.test_request_context("/", headers={
+            "CF-Connecting-IP": "203.0.113.77",
+            "X-Forwarded-For": "198.51.100.8, 10.0.0.8",
+        }):
+            self.assertEqual(site.client_ip(), "198.51.100.8")
         with site.app.test_request_context(
-                "/", headers={"X-Forwarded-For": " 8.8.8.8 , 203.0.113.10 "}):
-            self.assertEqual(site.client_ip(), "203.0.113.10")
-        with site.app.test_request_context(
-                "/", headers={"X-Forwarded-For": "203.0.113.10"}):
+                "/", headers={"X-Forwarded-For": " 203.0.113.10 , 10.0.0.8 "}):
             self.assertEqual(site.client_ip(), "203.0.113.10")
         with site.app.test_request_context("/", environ_base={"REMOTE_ADDR": "127.0.0.1"}):
             self.assertEqual(site.client_ip(), "127.0.0.1")
-
-        proxy = site.app.wsgi_app
-        self.assertIsInstance(proxy, ProxyFix)
-        self.assertEqual(proxy.x_for, site.TRUSTED_PROXY_HOPS)
-        self.assertEqual(proxy.x_proto, 0)
-        self.assertEqual(proxy.x_host, 0)
-        captured = {}
-        original = proxy.app
-
-        def spy(environ, start_response):
-            captured["remote"] = environ.get("REMOTE_ADDR")
-            start_response("200 OK", [])
-            return [b"ok"]
-
-        proxy.app = spy
-        self.addCleanup(setattr, proxy, "app", original)
-        try:
-            builder = EnvironBuilder(
-                path="/healthz",
-                headers={"X-Forwarded-For": "1.2.3.4, 203.0.113.77"})
-            try:
-                environ = builder.get_environ()
-                environ["REMOTE_ADDR"] = "10.0.0.8"
-                proxy(environ, lambda status, headers, exc_info=None: None)
-            finally:
-                builder.close()
-        finally:
-            proxy.app = original
-        self.assertEqual(captured["remote"], "203.0.113.77")
 
     def _login_csrf(self):
         page = self.client.get("/admin/login")
@@ -100,17 +90,17 @@ class RateLimitTrustTests(unittest.TestCase):
         token = self._login_csrf()
         limit = 8
         for i in range(limit):
-            spoof = "198.51.100.%d, %s" % (i + 1, real_ip)
             res = self.client.post(
                 "/admin/login",
                 data={"password": "wrong-password", "next": "/admin/leads", "csrf": token},
-                headers={"X-Forwarded-For": spoof},
+                headers=self._cloudflare(real_ip, spoof="198.51.100.%d" % (i + 1),
+                                         proxy="10.0.0.%d" % ((i % 20) + 1)),
             )
             self.assertEqual(res.status_code, 401, "attempt %s" % (i + 1))
         blocked = self.client.post(
             "/admin/login",
             data={"password": "test-admin", "next": "/admin/leads", "csrf": token},
-            headers={"X-Forwarded-For": "203.0.113.200, %s" % real_ip},
+            headers=self._cloudflare(real_ip, spoof="203.0.113.200", proxy="10.9.9.9"),
         )
         self.assertEqual(blocked.status_code, 429)
         self.assertIn("Too many attempts", blocked.get_data(as_text=True))
@@ -119,10 +109,11 @@ class RateLimitTrustTests(unittest.TestCase):
         self.assertIn(real_ip, site._RL["login"])
         self.assertNotIn("198.51.100.1", site._RL["login"])
         self.assertNotIn("203.0.113.200", site._RL["login"])
+        self.assertNotIn("10.0.0.1", site._RL["login"])
         other = self.client.post(
             "/admin/login",
             data={"password": "wrong-password", "next": "/", "csrf": token},
-            headers={"X-Forwarded-For": "198.51.100.9, %s" % other_ip},
+            headers=self._cloudflare(other_ip, spoof="198.51.100.9", proxy="10.0.0.1"),
         )
         self.assertEqual(other.status_code, 401)
 
@@ -135,19 +126,21 @@ class RateLimitTrustTests(unittest.TestCase):
         for bucket, path, limit, real_ip, other_ip in cases:
             self._reset(bucket, real_ip, other_ip)
             for i in range(limit):
-                spoof = "198.51.100.%d, %s" % ((i % 50) + 1, real_ip)
-                res = self.client.post(path, json={}, headers={"X-Forwarded-For": spoof})
+                res = self.client.post(path, json={}, headers=self._cloudflare(
+                    real_ip, spoof="198.51.100.%d" % ((i % 50) + 1),
+                    proxy="10.0.0.%d" % ((i % 20) + 1)))
                 self.assertNotEqual(res.status_code, 429, "%s attempt %s" % (bucket, i + 1))
                 self.assertIn(res.status_code, (400, 401), "%s attempt %s" % (bucket, i + 1))
             blocked = self.client.post(
                 path, json={},
-                headers={"X-Forwarded-For": "203.0.113.250, %s" % real_ip})
+                headers=self._cloudflare(real_ip, spoof="203.0.113.250", proxy="10.9.9.9"))
             self.assertEqual(blocked.status_code, 429, bucket)
             self.assertIn(real_ip, site._RL[bucket])
             self.assertNotIn("203.0.113.250", site._RL[bucket])
+            self.assertNotIn("10.9.9.9", site._RL[bucket])
             other = self.client.post(
                 path, json={},
-                headers={"X-Forwarded-For": "198.51.100.40, %s" % other_ip})
+                headers=self._cloudflare(other_ip, spoof="198.51.100.40", proxy="10.9.9.9"))
             self.assertNotEqual(other.status_code, 429, bucket)
 
     def test_admin_pages_redirect_without_a_session_even_with_spoofed_headers(self):

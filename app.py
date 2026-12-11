@@ -44,7 +44,6 @@ from urllib.parse import quote
 
 from flask import (Flask, abort, request, session, redirect, jsonify,
                    send_from_directory, Response)
-from werkzeug.middleware.proxy_fix import ProxyFix
 
 import seasonal
 import prompt_overrides
@@ -116,19 +115,6 @@ app.config["SESSION_COOKIE_SECURE"] = session_cookie_secure()
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 
-# Render's load balancer is the one proxy in front of gunicorn. It appends the
-# client address it accepted. Trust only that hop. A client-supplied
-# X-Forwarded-For value further left must not choose the rate-limit key.
-TRUSTED_PROXY_HOPS = 1
-app.wsgi_app = ProxyFix(
-    app.wsgi_app,
-    x_for=TRUSTED_PROXY_HOPS,
-    x_proto=0,
-    x_host=0,
-    x_port=0,
-    x_prefix=0,
-)
-
 import time as _time
 
 
@@ -166,21 +152,61 @@ def _csp_report_only():
     ))
 
 
-def client_ip():
-    """Client address for rate limits.
+def _forwarded_for_parts():
+    header = request.headers.get("X-Forwarded-For", "")
+    return [part.strip() for part in header.split(",") if part.strip()]
 
-    The rightmost X-Forwarded-For hop is the one Render's proxy appended.
-    Values to the left were supplied by the client and are ignored. With no
-    forwarded header (local runs and the test client), use the socket address.
+
+def _cloudflare_client_ip():
+    """Visitor address when this request came through Cloudflare.
+
+    Public Render traffic always passes through Cloudflare, which sets CF-Ray
+    and Render forwards that header:
+    https://render.com/docs/uptime-best-practices
+
+    Cloudflare adds CF-Connecting-IP (True-Client-IP is the enterprise alias).
+    A client that sends its own CF-Connecting-IP on a public request is
+    rejected with HTTP 403 (Cloudflare error 1000); the header is not
+    forwarded. Presence of CF-Connecting-IP alone is not enough: private
+    network requests skip Cloudflare and can set the header themselves.
+    https://render.com/articles/host-pocketbase-on-render
+    """
+    if not (request.headers.get("CF-Ray") or "").strip():
+        return ""
+    for name in ("CF-Connecting-IP", "True-Client-IP"):
+        value = (request.headers.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def client_ip():
+    """Per-visitor address for rate limits.
+
+    On public Render traffic, use the Cloudflare client header. That is one
+    address per visitor, and a forged X-Forwarded-For cannot change it.
+
+    Do not use the rightmost X-Forwarded-For hop. Render's load balancer sits
+    behind Cloudflare, so that hop is a shared proxy and would put many
+    visitors in one bucket. Do not use the leftmost hop on that path either:
+    Cloudflare appends to X-Forwarded-For, so the caller controls the first
+    entry (same Render article).
+
+    With no Cloudflare marker (local runs and the test client), use the first
+    X-Forwarded-For value. Render's own note on this header is that they set
+    the first address to the client they accepted. With no forwarded header,
+    use the socket address.
 
     Analytics exclusion still inspects the whole chain in request_client_ips()
     so a known address is skipped wherever it sits. That is separate from the
     rate-limit key.
     """
-    header = request.headers.get("X-Forwarded-For", "")
-    parts = [part.strip() for part in header.split(",") if part.strip()]
-    if len(parts) >= TRUSTED_PROXY_HOPS:
-        return parts[-TRUSTED_PROXY_HOPS]
+    cloudflare = _cloudflare_client_ip()
+    if cloudflare:
+        return cloudflare
+    parts = _forwarded_for_parts()
+    if parts:
+        return parts[0]
     return request.remote_addr or "?"
 
 
