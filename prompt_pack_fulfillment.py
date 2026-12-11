@@ -150,7 +150,7 @@ ITEM_ONE = "One Ready-to-Run AI agent"
 ITEM_TWO = "Any two Ready-to-Run AI agents"
 ITEM_THREE = "Any three Ready-to-Run AI agents"
 ITEM_TEN = "All ten Ready-to-Run AI agents"
-ITEM_SETUP = "AI agent setup call"
+ITEM_SETUP = "AI agent setup or optimization call"
 ITEM_CHECKOUT = "MacRandle Acres checkout"
 
 

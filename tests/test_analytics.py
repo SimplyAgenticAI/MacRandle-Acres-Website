@@ -44,7 +44,7 @@ class AnalyticsTests(unittest.TestCase):
             self.assertIn('item_name:"One Ready-to-Run AI agent",value:29', html, path)
             self.assertIn('item_name:"Any three Ready-to-Run AI agents",value:49', html, path)
             self.assertIn('item_name:"All ten Ready-to-Run AI agents",value:99', html, path)
-            self.assertIn('item_name:"AI agent setup call",value:149', html, path)
+            self.assertIn('item_name:"AI agent setup or optimization call",value:149', html, path)
             self.assertIn(OFFER_49, html, path)
         prompts = self.client.get("/starter-prompts").get_data(as_text=True)
         self.assertEqual(prompts.count('href="https://buy.stripe.com/%s"' % OFFER_49), 1)
@@ -149,7 +149,7 @@ class AnalyticsTests(unittest.TestCase):
     def test_excluded_return_does_not_fire_purchase(self):
         purchase = {
             "transaction_id": "cs_live_abc123",
-            "item_name": "AI agent setup call",
+            "item_name": "AI agent setup or optimization call",
             "value": 149,
             "currency": "USD",
         }

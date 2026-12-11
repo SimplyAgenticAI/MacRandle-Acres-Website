@@ -127,7 +127,7 @@ _CHECKOUT_OFFERS = (
     ("cNi5kEb5936G0A41DH6g804", 29, "One Ready-to-Run AI agent"),
     ("fZu28s1uz0Yy3Mgaad6g803", 49, "Any three Ready-to-Run AI agents"),
     ("9B65kE6OT4aK5Uo0zD6g802", 99, "All ten Ready-to-Run AI agents"),
-    ("cNicN6c9d7mWfuY8256g801", 149, "AI agent setup call"),
+    ("cNicN6c9d7mWfuY8256g801", 149, "AI agent setup or optimization call"),
 )
 
 
@@ -263,10 +263,10 @@ THANK_YOU_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>Payment received | Lucid Marketing, by MacRandle Acres</title>
 <meta name="robots" content="noindex">
-<meta name="description" content="Your first AI agent setup is paid. Have a Grok Bot account ready before the call. Lucid Marketing, by MacRandle Acres.">
+<meta name="description" content="Your AI agent setup or optimization is paid. Have a Grok Bot account ready before the call. Lucid Marketing, by MacRandle Acres.">
 <link rel="canonical" href="https://www.macrandleacres.com/thank-you">
 <meta property="og:title" content="Payment received | Lucid Marketing, by MacRandle Acres">
-<meta property="og:description" content="Your first AI agent setup is paid. Have a Grok Bot account ready before the call.">
+<meta property="og:description" content="Your AI agent setup or optimization is paid. Have a Grok Bot account ready before the call.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.macrandleacres.com/thank-you">
 <meta property="og:image" content="https://www.macrandleacres.com/og-v5.jpg">
@@ -279,7 +279,7 @@ h1{color:#234F3D;font-size:32px;margin:0 0 12px}p{color:#5c635e;font-size:17px;l
 a.btn{display:inline-block;margin-top:18px;background:linear-gradient(135deg,#2a5c47,#1a3b2d);color:#f6f4ec;font-weight:800;text-decoration:none;border-radius:12px;padding:14px 22px}
 .tag{margin-top:18px;font-style:italic;color:#a97f2a}</style></head><body>
 <div class="card"><h1>Payment received</h1>
-<p>Thank you. Your first AI agent setup is paid. Next, book your setup call and we'll build it together.</p>
+<p>Thank you. Your AI agent setup or optimization is paid. Next, book your call and we'll set up a new agent or improve the ones you already have.</p>
 <p>Have a Grok Bot account ready before your setup call. If you don't have one yet, set one up first.</p>
 <a class="btn" href="/book?type=agent">Book a Lucid Marketing call</a>
 <p class="tag">Remove Friction. Accelerate Growth.</p></div></body></html>"""
@@ -1678,16 +1678,16 @@ ALICE_CALL_LINK = (
 
 PRIVACY_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Privacy Policy | Lucid Marketing, by MacRandle Acres</title>
-<meta name="description" content="How MacRandle Acres handles booking details, email signups, text messages, and your first AI agent setup.">
+<meta name="description" content="How MacRandle Acres handles booking details, email signups, text messages, and AI agent setup or optimization.">
 <link rel="canonical" href="https://www.macrandleacres.com/privacy">
 <meta property="og:title" content="Privacy Policy | Lucid Marketing, by MacRandle Acres">
-<meta property="og:description" content="How MacRandle Acres handles booking details, email signups, text messages, and your first AI agent setup.">
+<meta property="og:description" content="How MacRandle Acres handles booking details, email signups, text messages, and AI agent setup or optimization.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.macrandleacres.com/privacy">
 <meta property="og:image" content="https://www.macrandleacres.com/og-v5.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Privacy Policy | Lucid Marketing, by MacRandle Acres">
-<meta name="twitter:description" content="How MacRandle Acres handles booking details, email signups, text messages, and your first AI agent setup.">
+<meta name="twitter:description" content="How MacRandle Acres handles booking details, email signups, text messages, and AI agent setup or optimization.">
 <meta name="twitter:image" content="https://www.macrandleacres.com/og-v5.jpg">
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -1703,7 +1703,7 @@ h2{color:#234F3D;font-size:17px;margin:22px 0 6px}p{margin-bottom:10px;font-size
 <h1>Privacy Policy</h1><div class="sub">MacRandle Acres &middot; Jeff Randle<br>Last updated: November 15, 2026</div>
 <p>This site is operated by Jeff Randle (MacRandle Acres). We respect your privacy and keep things simple.</p>
 <h2>What we collect</h2>
-<p>If you book a call, we collect the name, email, and phone you provide. If you join the email list, we collect your email address. If you start a first AI agent setup, we collect your name, email, phone, business details, and the answers you provide so we can prepare your setup and consultation. We also collect basic, cookieless visit counts (page, referring site, device type) with no personal data. If analytics or advertising pixels are enabled, those third parties (Google, Meta) may set their own cookies per their policies.</p>
+<p>If you book a call, we collect the name, email, and phone you provide. If you join the email list, we collect your email address. If you start an AI agent setup or optimization, we collect your name, email, phone, business details, and the answers you provide so we can prepare your setup and consultation. We also collect basic, cookieless visit counts (page, referring site, device type) with no personal data. If analytics or advertising pixels are enabled, those third parties (Google, Meta) may set their own cookies per their policies.</p>
 <h2>How we use it</h2>
 <p>Only to respond to your request, prepare your growth audit, and improve the site. We do not sell your information.</p>
 <h2>Your choices</h2>
@@ -1755,11 +1755,11 @@ h2{color:#234F3D;font-size:17px;margin:22px 0 6px}p{margin-bottom:10px;font-size
 <h2>Use of the site</h2>
 <p>You may browse this website and use its public pages for lawful personal or business purposes. Do not attempt to disrupt the site, or submit information you are not allowed to share. We may refuse, limit, or end access if the site is being misused.</p>
 <h2>Services and booking</h2>
-<p>The site describes marketing, growth advisory, websites, apps, and the first AI agent setup. Requesting a time on the booking page is a request for a conversation with Jeff Randle. A time is confirmed only when the booking page accepts it. If a time needs to move, we will contact you. Details you submit are used to prepare for that conversation.</p>
+<p>The site describes marketing, growth advisory, websites, apps, and AI agent setup or optimization. Requesting a time on the booking page is a request for a conversation with Jeff Randle. A time is confirmed only when the booking page accepts it. If a time needs to move, we will contact you. Details you submit are used to prepare for that conversation.</p>
 <h2>No guarantees of results</h2>
 <p>We work to remove friction and help you grow. We do not guarantee any particular result, including revenue, leads, rankings, audience growth, or that a message will arrive at a specific time.</p>
 <h2>Payments</h2>
-<p>Some services are paid, including the first AI agent setup. Payments are handled by Stripe. MacRandle Acres does not store your full card number on this website. Stripe's own terms apply to the payment.</p>
+<p>Some services are paid, including AI agent setup or optimization. Payments are handled by Stripe. MacRandle Acres does not store your full card number on this website. Stripe's own terms apply to the payment.</p>
 <h2>Limitation of liability</h2>
 <p>To the fullest extent allowed by Maryland law, MacRandle Acres is not liable for indirect, incidental, special, or consequential damages, or for lost profits, arising from your use of the site or our services. Our total liability for a claim about a paid service is limited to the amount you paid us for that service. These terms do not limit liability that cannot be limited under the law.</p>
 <h2>Maryland governing law</h2>
@@ -2265,34 +2265,34 @@ def book_page():
         1)
     if request.args.get("type") == "agent":
         html = html.replace(
-            "Your first AI agent setup, $149 | Lucid Marketing, by MacRandle Acres",
+            "AI agent setup or optimization, $149 | Lucid Marketing, by MacRandle Acres",
             "Book a Lucid Marketing call | Lucid Marketing, by MacRandle Acres")
         html = html.replace(
-            "Pay $149 one-time, then book your setup call. Lucid Marketing, by MacRandle Acres.",
-            "Book a call to set up your first AI agent. $149 one-time. Lucid Marketing, by MacRandle Acres.")
+            "Pay $149 one-time for AI agent setup or optimization, then book your call. Lucid Marketing, by MacRandle Acres.",
+            "Book a call for AI agent setup or optimization. $149 one-time. Lucid Marketing, by MacRandle Acres.")
         html = html.replace(
             "https://www.macrandleacres.com/book",
             "https://www.macrandleacres.com/book?type=agent")
         html = html.replace(
-            "<h1>Your first AI agent setup</h1>",
+            "<h1>AI agent setup or optimization</h1>",
             "<h1>Book a Lucid Marketing call</h1>", 1)
     elif request.args.get("type") == "audit":
         html = html.replace(
-            "Your first AI agent setup, $149 | Lucid Marketing, by MacRandle Acres",
+            "AI agent setup or optimization, $149 | Lucid Marketing, by MacRandle Acres",
             "Book a free Growth Audit | Lucid Marketing, by MacRandle Acres")
         html = html.replace(
-            "Pay $149 one-time, then book your setup call. Lucid Marketing, by MacRandle Acres.",
+            "Pay $149 one-time for AI agent setup or optimization, then book your call. Lucid Marketing, by MacRandle Acres.",
             "Book a free Growth Audit call with Jeff Randle. Lucid Marketing, by MacRandle Acres.")
         html = html.replace(
             "https://www.macrandleacres.com/book",
             "https://www.macrandleacres.com/book?type=audit")
         html = html.replace(
-            "<h1>Your first AI agent setup</h1>",
+            "<h1>AI agent setup or optimization</h1>",
             "<h1>Book a free Growth Audit</h1>", 1)
         html = html.replace(
             '<p id="sub">Pick a time that works.</p>',
             '<p id="sub">30 minutes with Jeff Randle. Pick a time that works.</p>', 1)
-        pay_at = html.find('<div class="pay-offer">')
+        pay_at = html.find('<div class="pay-offer" data-live-check="setup-or-optimize-149-2026-12-10">')
         card_at = html.find('<div class="card">')
         if pay_at != -1 and card_at != -1 and pay_at < card_at:
             html = html[:pay_at] + html[card_at:]
@@ -2301,10 +2301,10 @@ def book_page():
             '<div class="card" data-live-check="book-audit-no-149">', 1)
     elif service == "ai-employee":
         html = html.replace(
-            "<title>Your first AI agent setup, $149 | Lucid Marketing, by MacRandle Acres</title>",
+            "<title>AI agent setup or optimization, $149 | Lucid Marketing, by MacRandle Acres</title>",
             "<title>Book your setup consultation | Lucid Marketing, by MacRandle Acres</title>", 1)
         html = html.replace(
-            "<h1>Your first AI agent setup</h1>",
+            "<h1>AI agent setup or optimization</h1>",
             "<h1>Book your setup consultation</h1>", 1)
         html = html.replace(
             '<p id="sub">Pick a time that works.</p>',
@@ -2507,17 +2507,17 @@ def admin_bookings_delete():
 
 
 BOOK_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>Your first AI agent setup, $149 | Lucid Marketing, by MacRandle Acres</title>
-<meta name="description" content="Pay $149 one-time, then book your setup call. Lucid Marketing, by MacRandle Acres.">
+<meta name=viewport content="width=device-width,initial-scale=1"><title>AI agent setup or optimization, $149 | Lucid Marketing, by MacRandle Acres</title>
+<meta name="description" content="Pay $149 one-time for AI agent setup or optimization, then book your call. Lucid Marketing, by MacRandle Acres.">
 <link rel="canonical" href="https://www.macrandleacres.com/book">
-<meta property="og:title" content="Your first AI agent setup, $149 | Lucid Marketing, by MacRandle Acres">
-<meta property="og:description" content="Pay $149 one-time, then book your setup call. Lucid Marketing, by MacRandle Acres.">
+<meta property="og:title" content="AI agent setup or optimization, $149 | Lucid Marketing, by MacRandle Acres">
+<meta property="og:description" content="Pay $149 one-time for AI agent setup or optimization, then book your call. Lucid Marketing, by MacRandle Acres.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.macrandleacres.com/book">
 <meta property="og:image" content="https://www.macrandleacres.com/og-v5.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Your first AI agent setup, $149 | Lucid Marketing, by MacRandle Acres">
-<meta name="twitter:description" content="Pay $149 one-time, then book your setup call. Lucid Marketing, by MacRandle Acres.">
+<meta name="twitter:title" content="AI agent setup or optimization, $149 | Lucid Marketing, by MacRandle Acres">
+<meta name="twitter:description" content="Pay $149 one-time for AI agent setup or optimization, then book your call. Lucid Marketing, by MacRandle Acres.">
 <meta name="twitter:image" content="https://www.macrandleacres.com/og-v5.jpg">
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -2576,14 +2576,14 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F8F7F3;color:#2D2D2D;l
 .pay-offer a.audit{color:#a97f2a;font-weight:700}
 @media(max-width:560px){.fg{grid-template-columns:1fr}}
 </style></head><body>
-<div class="pay-offer">
+<div class="pay-offer" data-live-check="setup-or-optimize-149-2026-12-10">
   <a class="pay pay-149" href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801" target="_blank" rel="noopener">Pay $149 and get started</a>
   <p class="pay-sub">Your agent runs on your own Grok Bot subscription (usually about $30 a month), separate from this one-time setup fee. Already have one? Great. Not sure what you need? We'll sort it out on the call.</p>
-  <p>After you pay, book your setup call and we'll build your first agent together.</p>
+  <p>After you pay, book your setup call and we'll set up a new agent or improve the ones you already have.</p>
   <p class="audit-link"><a class="audit" href="/book?type=audit">Or book a free Growth Audit</a></p>
 </div>
 <div class="card">
-  <div class="head"><div class="mark">M</div><div class="brand">MacRandle Acres</div><h1>Your first AI agent setup</h1><p class="alice">__ALICE_CALL__</p><p id="sub">Pick a time that works.</p></div>
+  <div class="head"><div class="mark">M</div><div class="brand">MacRandle Acres</div><h1>AI agent setup or optimization</h1><p class="alice">__ALICE_CALL__</p><p id="sub">Pick a time that works.</p></div>
   <div class="body" id="body"><div class="empty">Loading available times…</div></div>
   <div class="sms-slot" id="smsSlot">__SMS_CONSENT__</div>
 </div>

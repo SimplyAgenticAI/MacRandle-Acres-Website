@@ -349,6 +349,46 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("$149 one-time", joined)
         self.assertIn(ORIGIN + "/book", joined)
         self.assertNotIn("\u2014", joined)
+        self.assertIn("What is the AI agent setup or optimization call?", schema_questions)
+        self.assertIn(
+            "On a setup call with Jeff, we either build a new AI agent",
+            joined,
+        )
+        self.assertIn("set up or improved", joined)
+
+    def test_no_first_agent_framing_and_live_check_marker(self):
+        """The $149 offer is setup or optimization, with no first-agent wording."""
+        marker = 'data-live-check="setup-or-optimize-149-2026-12-10"'
+        banned = ("first ai agent", "first agent")
+        pages = (
+            "/", "/hub", "/starter-prompts", "/book", "/book?type=agent",
+            "/book?type=audit", "/book?service=ai-employee", "/thank-you",
+            "/privacy", "/terms", "/ai-employee/start", "/design", "/llms.txt",
+        )
+        for path in pages:
+            text = self.client.get(path).get_data(as_text=True).lower()
+            for phrase in banned:
+                self.assertNotIn(phrase, text, "%s still says %s" % (path, phrase))
+        home = self.client.get("/").get_data(as_text=True)
+        hub = self.client.get("/hub").get_data(as_text=True)
+        book = self.client.get("/book").get_data(as_text=True)
+        llms = self.client.get("/llms.txt").get_data(as_text=True)
+        self.assertEqual(home.count(marker), 1)
+        self.assertIn(marker, home.split('data-edit="faq_a1_v7"', 1)[1].split("</p>", 1)[0])
+        self.assertEqual(hub.count(marker), 1)
+        card = hub.split(marker, 1)[1].split("saai_eyebrow_lm", 1)[0]
+        self.assertIn("aiemp_h3_149_v2", card)
+        self.assertIn("AI Agent Setup or Optimization", hub)
+        self.assertIn(
+            "On a live call with Jeff, we build a new AI agent around the work taking the most space on your plate, or tune up the agents you already have so they work better.",
+            hub,
+        )
+        self.assertEqual(book.count(marker), 1)
+        self.assertIn(marker, book.split('class="pay-offer"', 1)[1].split(">", 1)[0])
+        self.assertIn("AI agent setup or optimization", llms)
+        self.assertIn("$149 one-time", llms)
+        self.assertIn("https://buy.stripe.com/cNicN6c9d7mWfuY8256g801", hub)
+        self.assertIn('href="/book?type=agent"', home)
 
     def test_starter_prompts_page(self):
         html = self.client.get("/starter-prompts").get_data(as_text=True)
@@ -436,13 +476,13 @@ class PublicSiteTests(unittest.TestCase):
         self.assertLess(html.index("Refresh My Titles and Thumbnails"), html.index("Make Your Bots Cheaper to Run"))
         self.assertIn(">Copy</button>", html)
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
-        self.assertIn("Want these set up with you?", cta)
+        self.assertIn("Want a setup or a tune-up?", cta)
         self.assertIn(
             "These are the agent recipes I actually use. Copy one in, and it runs in your own AI account. "
-            "Want me to set it up with you instead? That's still the $149 call.",
+            "Want a new agent set up, or the ones you already have tuned up? That's the $149 call.",
             cta,
         )
-        self.assertIn("Still want help setting it up?", cta)
+        self.assertIn("Still want a setup or a tune-up?", cta)
         self.assertIn("Pay $149 and get started", cta)
         self.assertEqual(cta.count('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"'), 1)
         self.assertIn("Book a Lucid Marketing call", cta)
@@ -759,7 +799,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("function copyText", html)
         self.assertEqual(len(re.findall(r'data-copy-for="sp_\d+_text"', html)), 12)
         cta = html.split('id="sp-cta"', 1)[1].split("</section>", 1)[0]
-        self.assertIn("Want these set up with you?", cta)
+        self.assertIn("Want a setup or a tune-up?", cta)
         self.assertIn("Pay $149 and get started", cta)
         self.assertIn('href="https://buy.stripe.com/cNicN6c9d7mWfuY8256g801"', cta)
         self.assertIn(">Get all ten, $99</a>", cta)
